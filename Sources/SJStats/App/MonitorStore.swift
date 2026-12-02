@@ -1,0 +1,245 @@
+import AppKit
+import Foundation
+import Observation
+import SJStatsCore
+
+/// 界面唯一的数据源：定时向 SystemMonitor 取快照并维护历史曲线。
+@MainActor
+@Observable
+final class MonitorStore {
+    static let historyLength = 60
+    static let sampleInterval: Duration = .seconds(1)
+
+    private(set) var snapshot: SystemSnapshot = .empty
+    private(set) var cpuHistory = RingBuffer<Double>(capacity: historyLength)
+    private(set) var downloadHistory = RingBuffer<Double>(capacity: historyLength)
+    private(set) var uploadHistory = RingBuffer<Double>(capacity: historyLength)
+    private(set) var processSnapshot: ProcessSnapshot = .empty
+    private(set) var networkActivity: NetworkActivitySnapshot = .empty
+    private(set) var lanSnapshot: LANSnapshot = .empty
+    private(set) var networkOverview: NetworkOverview = .empty
+    private(set) var publicIP: String?
+    private(set) var isScanningLAN = false
+    /// 最近触发的告警，新的在前。
+    private(set) var recentAlerts: [AlertEvent] = []
+    let info: SystemInfo
+    /// 机型市场名称（如 “Mac Studio”），启动后在后台读取。
+    private(set) var machineName: String?
+    let settings: AppSettings
+    let notifier = AlertNotifier()
+
+    static let recentAlertLimit = 20
+    @ObservationIgnored private var alertEvaluator = AlertEvaluator()
+    /// 每次系统快照更新后调用（菜单栏据此刷新）。
+    @ObservationIgnored var onSnapshotUpdate: (() -> Void)?
+
+    @ObservationIgnored private let monitor: SystemMonitor
+    @ObservationIgnored private let processMonitor: ProcessMonitor
+    @ObservationIgnored private let networkMonitor: NetworkActivityMonitor
+    @ObservationIgnored private var samplingTask: Task<Void, Never>?
+    @ObservationIgnored private var processTask: Task<Void, Never>?
+    @ObservationIgnored private var networkTask: Task<Void, Never>?
+    @ObservationIgnored private let lanMonitor = LANMonitor()
+    @ObservationIgnored private var lanTask: Task<Void, Never>?
+    @ObservationIgnored private var overviewTask: Task<Void, Never>?
+    @ObservationIgnored private var publicIPFetchedAt: Date?
+
+    /// 网卡概况在面板打开期间的刷新间隔。
+    static let overviewInterval: Duration = .seconds(5)
+    /// 公网 IP 最短查询间隔，避免频繁访问外部服务。
+    static let publicIPInterval: TimeInterval = 300
+
+    /// 局域网信息变化慢，网络监控窗口打开期间按此间隔刷新。
+    static let lanInterval: Duration = .seconds(10)
+    /// 需要逐秒刷新网络明细的界面（面板、监控窗口）。
+    @ObservationIgnored private var networkDetailReasons: Set<String> = []
+
+    /// 无界面查看时的网络采样间隔：保持“本次”累计，同时降低开销。
+    static let networkIdleInterval: Duration = .seconds(3)
+
+    init(
+        monitor: SystemMonitor = SystemMonitor(),
+        processMonitor: ProcessMonitor = ProcessMonitor(),
+        networkMonitor: NetworkActivityMonitor = NetworkActivityMonitor(),
+        info: SystemInfo = SystemInfoReader.read(),
+        settings: AppSettings
+    ) {
+        self.settings = settings
+        self.monitor = monitor
+        self.processMonitor = processMonitor
+        self.networkMonitor = networkMonitor
+        self.info = info
+    }
+
+    func start() {
+        guard samplingTask == nil else { return }
+        loadMachineName()
+        restartNetworkLoop()
+        samplingTask = Task { [weak self, monitor] in
+            while !Task.isCancelled {
+                let next = await monitor.sample()
+                guard let self else { break }
+                self.apply(next)
+                try? await Task.sleep(for: .seconds(self.settings.preferences.sampleInterval))
+            }
+        }
+    }
+
+    func stop() {
+        samplingTask?.cancel()
+        samplingTask = nil
+        networkTask?.cancel()
+        networkTask = nil
+        setProcessSampling(false)
+    }
+
+    /// 机型名称只随硬件变化：按型号标识符缓存，缓存命中时不再调用 system_profiler。
+    private func loadMachineName() {
+        let key = "machineName." + info.modelIdentifier
+        if let cached = UserDefaults.standard.string(forKey: key) {
+            machineName = cached
+            return
+        }
+        Task { [weak self] in
+            let name = await Task.detached(priority: .utility) { HardwareInfoParser.readMachineName() }.value
+            guard let self, let name else { return }
+            self.machineName = name
+            UserDefaults.standard.set(name, forKey: key)
+        }
+    }
+
+    /// 面板打开期间刷新网卡概况，并按需查询公网 IP。
+    func setOverviewMonitoring(_ active: Bool) {
+        overviewTask?.cancel()
+        overviewTask = nil
+        guard active else { return }
+        overviewTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let overview = await Task.detached(priority: .utility) { NetworkOverviewReader.read() }.value
+                guard !Task.isCancelled, let self else { break }
+                self.networkOverview = overview
+                await self.refreshPublicIPIfNeeded()
+                try? await Task.sleep(for: Self.overviewInterval)
+            }
+        }
+    }
+
+    private func refreshPublicIPIfNeeded() async {
+        guard settings.preferences.showPublicIP else {
+            publicIP = nil
+            publicIPFetchedAt = nil
+            return
+        }
+        if let publicIPFetchedAt, Date().timeIntervalSince(publicIPFetchedAt) < Self.publicIPInterval { return }
+        publicIPFetchedAt = Date()
+        // 查询失败时保留上一次的结果。
+        if let address = await PublicIPParser.fetch() { publicIP = address }
+    }
+
+    /// 网络监控窗口打开期间刷新局域网设备与主机名。
+    func setLANMonitoring(_ active: Bool) {
+        lanTask?.cancel()
+        lanTask = nil
+        guard active else { return }
+        lanTask = Task { [weak self, lanMonitor] in
+            while !Task.isCancelled {
+                guard let activity = self?.networkActivity else { break }
+                let next = await lanMonitor.sample(activity: activity)
+                guard !Task.isCancelled, let self else { break }
+                self.lanSnapshot = next
+                try? await Task.sleep(for: Self.lanInterval)
+            }
+        }
+    }
+
+    /// 扫描局域网：发送探测包，稍候再读 ARP 表。返回 false 表示网段过大或网络不可用。
+    func scanLAN() async -> Bool {
+        guard !isScanningLAN else { return true }
+        isScanningLAN = true
+        defer { isScanningLAN = false }
+        guard await lanMonitor.scan() else { return false }
+        try? await Task.sleep(for: .seconds(2))
+        lanSnapshot = await lanMonitor.sample(activity: networkActivity)
+        return true
+    }
+
+    /// 某个界面开始或停止查看网络明细；有任一界面在看时逐秒采样。
+    func setNetworkDetail(_ reason: String, visible: Bool) {
+        let changed = visible ? networkDetailReasons.insert(reason).inserted : networkDetailReasons.remove(reason) != nil
+        if changed || networkTask == nil { restartNetworkLoop() }
+    }
+
+    /// 重新启动网络采样循环，使新的间隔立即生效（变为逐秒时马上采一次）。
+    private func restartNetworkLoop() {
+        networkTask?.cancel()
+        let interval = networkDetailReasons.isEmpty ? Self.networkIdleInterval : Self.sampleInterval
+        networkTask = Task { [weak self, networkMonitor] in
+            while !Task.isCancelled {
+                let next = await networkMonitor.sample(runningApps: Self.runningApps())
+                guard !Task.isCancelled, let self else { break }
+                self.networkActivity = next
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+
+    /// 进程采样较重（约 20–30 ms/次），只在面板打开期间进行。
+    func setProcessSampling(_ active: Bool) {
+        guard active else {
+            processTask?.cancel()
+            processTask = nil
+            return
+        }
+        guard processTask == nil else { return }
+        processTask = Task { [weak self, processMonitor] in
+            // 关闭期间的旧基线会让首轮 CPU 变成长时间平均值，先丢弃。
+            await processMonitor.resetBaseline()
+            var delay = Self.firstProcessDelay
+            while !Task.isCancelled {
+                let apps = Self.runningApps()
+                let next = await processMonitor.sample(runningApps: apps)
+                guard !Task.isCancelled, let self else { break }
+                self.processSnapshot = next
+                try? await Task.sleep(for: delay)
+                delay = Self.sampleInterval
+            }
+        }
+    }
+
+    /// 首轮只建立 CPU 基线，缩短第二轮的等待让数值尽快出现。
+    private static let firstProcessDelay: Duration = .milliseconds(500)
+
+    private static func runningApps() -> [RunningAppInfo] {
+        NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy != .prohibited, let bundle = app.bundleURL else { return nil }
+            let name = app.localizedName ?? bundle.deletingPathExtension().lastPathComponent
+            return RunningAppInfo(pid: app.processIdentifier, name: name, bundlePath: bundle.path)
+        }
+    }
+
+    /// 运行时长随每次采样刷新。
+    var uptime: TimeInterval? {
+        guard let boot = info.bootDate else { return nil }
+        let now = snapshot.timestamp == .distantPast ? Date() : snapshot.timestamp
+        return now.timeIntervalSince(boot)
+    }
+
+    private func apply(_ next: SystemSnapshot) {
+        snapshot = next
+        onSnapshotUpdate?()
+        let events = alertEvaluator.evaluate(next, settings: settings.preferences.alerts, now: next.timestamp)
+        for event in events {
+            notifier.post(event)
+        }
+        if !events.isEmpty {
+            recentAlerts = Array((events.reversed() + recentAlerts).prefix(Self.recentAlertLimit))
+        }
+        if let cpu = next.cpu {
+            cpuHistory = cpuHistory.appending(cpu.total)
+        }
+        if let network = next.network {
+            downloadHistory = downloadHistory.appending(network.downloadPerSecond)
+            uploadHistory = uploadHistory.appending(network.uploadPerSecond)
+        }
+    }
+}
