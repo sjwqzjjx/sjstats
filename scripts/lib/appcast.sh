@@ -2,8 +2,8 @@
 
 SPARKLE_BIN="${SPARKLE_BIN:-$ROOT/.build/artifacts/sparkle/Sparkle/bin}"
 
-# 从 CHANGE 中取出某个版本的记录（标题行之后、下一个“## ”之前），作为更新说明。
-# 用法：extract_release_notes <版本号> <CHANGE 路径>
+# 从 CHANGE.md 中取出某个版本的记录（标题行之后、下一个“## ”之前），作为更新说明。
+# 用法：extract_release_notes <版本号> <CHANGE.md 路径>
 extract_release_notes() {
     awk -v head="## $1（" 'index($0, head) == 1 { found = 1; next } found && /^## / { exit } found { print }' "$2" \
         | sed -e '/./,$!d'
