@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MemoryCard: View {
     let memory: MemoryUsage?
+    let onOptimize: () -> Void
 
     var body: some View {
         Card(title: L("内存"), glyph: .memory, tint: Theme.memoryApp, fillsHeight: true) {
@@ -24,6 +25,7 @@ struct MemoryCard: View {
                 }
                 Divider()
                 PressureRow(memory: memory)
+                CardLinkButton(title: L("优化内存…"), action: onOptimize)
             } else {
                 PlaceholderText()
             }
@@ -95,6 +97,7 @@ private struct RateLine: View {
 
 struct DiskCard: View {
     let disk: DiskUsage?
+    let onClean: () -> Void
 
     var body: some View {
         Card(title: L("磁盘"), glyph: .disk, tint: Theme.disk, fillsHeight: true) {
@@ -111,6 +114,8 @@ struct DiskCard: View {
                 SegmentedBar(segments: [.init(id: "used", ratio: disk.usedRatio, color: Theme.disk)])
                 LegendRow(color: Theme.download, title: L("读取"), value: Format.rate(disk.readPerSecond))
                 LegendRow(color: Theme.upload, title: L("写入"), value: Format.rate(disk.writePerSecond))
+                Spacer(minLength: 0)
+                CardLinkButton(title: L("清理磁盘…"), action: onClean)
             } else {
                 PlaceholderText()
             }
@@ -123,5 +128,19 @@ private struct PlaceholderText: View {
         Text(L("读取中…"))
             .font(.system(size: 11))
             .foregroundStyle(.secondary)
+    }
+}
+
+/// 卡片底部的文字链接按钮。
+private struct CardLinkButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 11, weight: .medium))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
     }
 }

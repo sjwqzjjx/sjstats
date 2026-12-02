@@ -40,9 +40,54 @@ enum SnapshotExporter {
             )
         }
         await capture(
-            SettingsView(store: store), size: NSSize(width: 560, height: 900),
+            SettingsView(store: store), size: NSSize(width: 560, height: 1500),
             to: directory.appendingPathComponent("settings.png")
         )
+        await exportCleanup(store: store, to: directory)
+    }
+
+    /// 清理窗口：只扫描不执行。扫描较慢，等它结束再截图（最多 60 秒）。
+    /// 离屏截取时窗口背景不绘制，深色模式下文字会“消失”，因此用浅色外观截取。
+    private static func exportCleanup(store: MonitorStore, to directory: URL) async {
+        let session = CleanupSession(store: store, page: .memory)
+        session.disk.scan()
+        NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        await capture(
+            CleanupView(store: store, session: session), size: NSSize(width: 860, height: 620),
+            to: directory.appendingPathComponent("window-cleanup-memory.png")
+        )
+        for _ in 0..<120 where session.disk.isBusy {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        session.page = .disk
+        await capture(
+            CleanupView(store: store, session: session), size: NSSize(width: 860, height: 620),
+            to: directory.appendingPathComponent("window-cleanup-disk.png")
+        )
+        // 大文件页只截初始状态：查找会遍历“文稿”等文件夹并触发授权提示。
+        session.page = .largeFiles
+        await capture(
+            CleanupView(store: store, session: session), size: NSSize(width: 860, height: 620),
+            to: directory.appendingPathComponent("window-cleanup-large-files.png")
+        )
+        // 高级页默认隐藏；直接渲染页面本身，不改动用户的偏好设置。只读取快照列表，不执行任何管理员命令。
+        session.advanced.loadSnapshots()
+        for _ in 0..<20 where session.advanced.isSnapshotBusy {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        await capture(
+            AdvancedCleanupView(model: session.advanced), size: NSSize(width: 690, height: 620),
+            to: directory.appendingPathComponent("window-cleanup-advanced.png")
+        )
+        session.page = .history
+        await capture(
+            CleanupView(store: store, session: session), size: NSSize(width: 860, height: 620),
+            to: directory.appendingPathComponent("window-cleanup-history.png")
+        )
+        NSApplication.shared.appearance = nil
+        let lines = session.disk.items.map { "\($0.category.rawValue)\t\($0.size)\t\($0.isRecommended)\t\($0.path)" }
+        try? lines.joined(separator: "\n")
+            .write(to: directory.appendingPathComponent("cleanup.txt"), atomically: true, encoding: .utf8)
     }
 
     /// 截取真实弹出的面板（含系统外框），用于检查背景、圆角与箭头。

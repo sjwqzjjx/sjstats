@@ -8,6 +8,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.mainMenu = MainMenu.make()
+        if UpdateController.testDirectory != nil {
+            // 更新测试模式：不显示菜单栏条目，只跑更新流程。
+            UpdateController.shared.start()
+            return
+        }
         let store = MonitorStore(settings: AppSettings())
         store.start()
         self.store = store
@@ -32,6 +37,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         statusBar = StatusBarController(store: store)
+        startUpdates(notifier: store.notifier)
+        store.notifier.onOpen = { [weak store] kind in
+            guard let store else { return }
+            switch kind {
+            case .memory: CleanupWindow.shared.show(store: store, page: .memory)
+            case .disk: CleanupWindow.shared.show(store: store, page: .disk)
+            case .cpu, .temperature: break
+            }
+        }
+    }
+
+    /// 启动自动更新；后台发现新版本时发系统通知，点击通知打开更新窗口。
+    private func startUpdates(notifier: AlertNotifier) {
+        let updates = UpdateController.shared
+        updates.onUpdateFound = { [weak notifier] version in notifier?.postUpdate(version: version) }
+        notifier.onOpenUpdate = { updates.checkForUpdates() }
+        updates.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

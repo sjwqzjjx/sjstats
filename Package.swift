@@ -8,6 +8,9 @@ let package = Package(
         .executable(name: "SJStats", targets: ["SJStats"]),
         .library(name: "SJStatsCore", targets: ["SJStatsCore"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.1"),
+    ],
     targets: [
         .target(name: "CSocketTable"),
         .target(name: "CSMC"),
@@ -18,7 +21,8 @@ let package = Package(
         ),
         .executableTarget(
             name: "SJStats",
-            dependencies: ["SJStatsCore"]
+            dependencies: ["SJStatsCore", .product(name: "Sparkle", package: "Sparkle")],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .testTarget(
             name: "SJStatsCoreTests",

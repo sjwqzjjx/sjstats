@@ -28,6 +28,11 @@ public enum Localizer {
         set { storage.withLock { $0 = newValue } }
     }
 
+    /// 与界面语言一致的区域，用于格式化日期，避免英文界面里出现中文日期。
+    public static var locale: Locale {
+        Locale(identifier: language == .english ? "en_US" : "zh_CN")
+    }
+
     /// “跟随系统”时按首选语言判断：以 zh 开头用中文，否则英文。
     public static func resolve(
         _ setting: AppLanguage,

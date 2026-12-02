@@ -53,6 +53,7 @@ final class MonitorStore {
     static let lanInterval: Duration = .seconds(10)
     /// 需要逐秒刷新网络明细的界面（面板、监控窗口）。
     @ObservationIgnored private var networkDetailReasons: Set<String> = []
+    @ObservationIgnored private var processReasons: Set<String> = []
 
     /// 无界面查看时的网络采样间隔：保持“本次”累计，同时降低开销。
     static let networkIdleInterval: Duration = .seconds(3)
@@ -90,7 +91,9 @@ final class MonitorStore {
         samplingTask = nil
         networkTask?.cancel()
         networkTask = nil
-        setProcessSampling(false)
+        processReasons.removeAll()
+        processTask?.cancel()
+        processTask = nil
     }
 
     /// 机型名称只随硬件变化：按型号标识符缓存，缓存命中时不再调用 system_profiler。
@@ -183,9 +186,11 @@ final class MonitorStore {
         }
     }
 
-    /// 进程采样较重（约 20–30 ms/次），只在面板打开期间进行。
-    func setProcessSampling(_ active: Bool) {
-        guard active else {
+    /// 进程采样较重（约 20–30 ms/次），只在有界面查看时进行（面板、内存优化页）。
+    func setProcessSampling(_ active: Bool, reason: String = "popover") {
+        let changed = active ? processReasons.insert(reason).inserted : processReasons.remove(reason) != nil
+        guard changed || !active else { return }
+        guard !processReasons.isEmpty else {
             processTask?.cancel()
             processTask = nil
             return
