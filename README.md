@@ -1,4 +1,12 @@
-# SJStats
+<p align="center">
+  <img src="docs/images/icon.png" alt="SJStats 图标" width="128">
+</p>
+
+<h1 align="center">SJStats</h1>
+
+<p align="center">
+  <a href="https://github.com/sjwqzjjx/sjstats/releases/latest">下载最新版本</a>
+</p>
 
 原生 SwiftUI 编写的 macOS 菜单栏系统监控工具。抬头看一眼菜单栏，就能知道 CPU、GPU、内存、磁盘、风扇和网络的使用情况；点开面板可以查看进程、按应用的网络流量、局域网设备和连接拓扑，还可以清理内存与磁盘。新版本会自动提醒并一键升级。
 
