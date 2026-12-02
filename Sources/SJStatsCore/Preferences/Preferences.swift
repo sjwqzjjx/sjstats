@@ -53,6 +53,7 @@ public struct Preferences: Sendable, Equatable, Codable {
         }
     }
     public var alerts: AlertSettings
+    public var cleanup: CleanupSettings
 
     public init(
         menuBarItems: [MenuBarItem],
@@ -60,7 +61,8 @@ public struct Preferences: Sendable, Equatable, Codable {
         alerts: AlertSettings,
         language: AppLanguage = .system,
         appearance: AppAppearance = .system,
-        showPublicIP: Bool = true
+        showPublicIP: Bool = true,
+        cleanup: CleanupSettings = .default
     ) {
         self.language = language
         self.appearance = appearance
@@ -68,6 +70,7 @@ public struct Preferences: Sendable, Equatable, Codable {
         self.menuBarItems = Self.normalized(menuBarItems)
         self.sampleInterval = Self.allowedIntervals.contains(sampleInterval) ? sampleInterval : 1
         self.alerts = alerts
+        self.cleanup = cleanup
     }
 
     public static let `default` = Preferences(
@@ -84,7 +87,8 @@ public struct Preferences: Sendable, Equatable, Codable {
             alerts: try container.decodeIfPresent(AlertSettings.self, forKey: .alerts) ?? fallback.alerts,
             language: (try? container.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? fallback.language,
             appearance: (try? container.decodeIfPresent(AppAppearance.self, forKey: .appearance)) ?? fallback.appearance,
-            showPublicIP: (try? container.decodeIfPresent(Bool.self, forKey: .showPublicIP)) ?? fallback.showPublicIP
+            showPublicIP: (try? container.decodeIfPresent(Bool.self, forKey: .showPublicIP)) ?? fallback.showPublicIP,
+            cleanup: (try? container.decodeIfPresent(CleanupSettings.self, forKey: .cleanup)) ?? fallback.cleanup
         )
     }
 

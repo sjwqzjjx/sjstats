@@ -153,6 +153,20 @@ private struct FooterView: View {
                 .font(.system(size: 10).monospacedDigit())
                 .foregroundStyle(.tertiary)
                 .textSelection(.enabled)
+            if let version = UpdateController.shared.pendingVersion {
+                Button {
+                    UpdateController.shared.checkForUpdates()
+                } label: {
+                    Text(L("有新版本 %@", version))
+                        .font(.system(size: 10, weight: .medium))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .foregroundStyle(.white)
+                        .background(Capsule().fill(Color.accentColor))
+                }
+                .buttonStyle(.plain)
+                .help(L("查看更新内容并安装"))
+            }
             Spacer()
             Button(action: onOpenSettings) {
                 GlyphImage(glyph: .settings, size: 15)

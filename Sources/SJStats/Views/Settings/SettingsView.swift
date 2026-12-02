@@ -20,6 +20,8 @@ struct SettingsView: View {
             menuBarSection
             samplingSection
             generalSection
+            UpdateSettingsSection(updates: UpdateController.shared)
+            CleanupSettingsSection(settings: settings)
             AlertSettingsSection(settings: settings, notificationStatus: notificationStatus) {
                 Task { await requestNotifications() }
             }

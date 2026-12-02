@@ -89,6 +89,10 @@ public struct MemoryUsage: Sendable, Equatable {
     /// 交换文件已用与总量（字节）。
     public let swapUsed: UInt64
     public let swapTotal: UInt64
+    /// 文件缓存（文件页）：内存紧张时系统可直接回收。
+    public let fileCache: UInt64
+    /// 应用标记为可清除的内存。
+    public let purgeable: UInt64
 
     public init(
         total: UInt64,
@@ -98,7 +102,9 @@ public struct MemoryUsage: Sendable, Equatable {
         pressureLevel: MemoryPressureLevel,
         pressure: Double,
         swapUsed: UInt64 = 0,
-        swapTotal: UInt64 = 0
+        swapTotal: UInt64 = 0,
+        fileCache: UInt64 = 0,
+        purgeable: UInt64 = 0
     ) {
         self.total = total
         self.app = app
@@ -108,6 +114,8 @@ public struct MemoryUsage: Sendable, Equatable {
         self.pressure = pressure
         self.swapUsed = swapUsed
         self.swapTotal = swapTotal
+        self.fileCache = fileCache
+        self.purgeable = purgeable
     }
 
     public var used: UInt64 { min(total, app + wired + compressed) }

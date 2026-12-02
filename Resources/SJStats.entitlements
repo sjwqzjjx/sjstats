@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 清空废纸篓需要向“访达”发送 Apple 事件（hardened runtime 下必须声明）。 -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+	<!-- 临时签名或自签名没有 Team ID，hardened runtime 的库验证会拒绝加载 Sparkle.framework。
+	     改用 Developer ID 签名后可以去掉。 -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>

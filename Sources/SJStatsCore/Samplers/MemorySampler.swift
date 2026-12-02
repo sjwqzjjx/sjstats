@@ -15,6 +15,8 @@ public struct RawMemoryCounters: Sendable, Equatable {
     /// `vm.swapusage`（字节）。
     public let swapUsed: UInt64
     public let swapTotal: UInt64
+    /// 文件页（文件缓存），内存紧张时系统会直接回收。
+    public let externalPages: UInt64
 
     public init(
         pageSize: UInt64,
@@ -26,7 +28,8 @@ public struct RawMemoryCounters: Sendable, Equatable {
         pressureLevel: Int64,
         freePercent: Int64,
         swapUsed: UInt64 = 0,
-        swapTotal: UInt64 = 0
+        swapTotal: UInt64 = 0,
+        externalPages: UInt64 = 0
     ) {
         self.pageSize = pageSize
         self.internalPages = internalPages
@@ -38,6 +41,7 @@ public struct RawMemoryCounters: Sendable, Equatable {
         self.freePercent = freePercent
         self.swapUsed = swapUsed
         self.swapTotal = swapTotal
+        self.externalPages = externalPages
     }
 }
 
@@ -54,7 +58,9 @@ public enum MemoryCalculator {
             pressureLevel: MemoryPressureLevel(rawLevel: raw.pressureLevel),
             pressure: (100 - freePercent) / 100,
             swapUsed: raw.swapUsed,
-            swapTotal: raw.swapTotal
+            swapTotal: raw.swapTotal,
+            fileCache: raw.externalPages * raw.pageSize,
+            purgeable: raw.purgeablePages * raw.pageSize
         )
     }
 }
@@ -92,7 +98,8 @@ enum MemorySampler {
             pressureLevel: Sysctl.integer("kern.memorystatus_vm_pressure_level") ?? 1,
             freePercent: Sysctl.integer("kern.memorystatus_level") ?? 100,
             swapUsed: swap?.used ?? 0,
-            swapTotal: swap?.total ?? 0
+            swapTotal: swap?.total ?? 0,
+            externalPages: UInt64(stats.external_page_count)
         )
     }
 

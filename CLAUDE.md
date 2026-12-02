@@ -10,9 +10,11 @@ SJStats：原生 SwiftUI 编写的 macOS 菜单栏系统监控（macOS 14+，App
 swift build                                  # 编译
 swift test                                   # 全部测试（Swift Testing）
 swift test --filter LocalizationTests        # 单个测试套件或测试函数（按名称匹配）
-./scripts/build-app.sh                       # release 构建并组装 build/SJStats.app（临时签名）
+./scripts/build-app.sh                       # release 构建并组装 build/SJStats.app（含 Sparkle，按固定证书签名）
 open build/SJStats.app                       # 以应用身份运行（看网络 / 局域网数据必须这样启动）
 ./scripts/build-dmg.sh                       # 生成 build/SJStats-<版本>.dmg 并校验
+./scripts/test-update.sh                     # 自动升级端到端测试（先 build-app.sh；本机进行、独立 bundle id）
+./scripts/release.sh [--publish]             # 发布：检查、测试、打包、生成签名 appcast、上传 GitHub Release
 ```
 
 没有配置 lint 工具。需要 release 性能数据时用 `swift test -c release -Xswiftc -enable-testing --filter <名称>`。
@@ -65,7 +67,7 @@ open -n --env SJSTATS_EXPORT_DIR=/tmp/shots --env SJSTATS_EXPORT_LANGUAGE=en bui
 | actor | 节奏 | 何时运行 |
 |---|---|---|
 | `SystemMonitor`（CPU / 内存 / 磁盘 / 网卡 / 传感器） | 设置中的刷新间隔（1/2/5 秒）；传感器内部 2 秒、HID 温度 5 秒 | 常驻 |
-| `ProcessMonitor` | 1 秒；`ps` 内部节流 2.5 秒 | 仅面板打开时 |
+| `ProcessMonitor` | 1 秒；`ps` 内部节流 2.5 秒 | 仅面板或内存优化页打开时（`setProcessSampling(_:reason:)`） |
 | `NetworkActivityMonitor`（套接字表 → 按应用流量） | 面板或网络窗口打开时 1 秒，否则 3 秒 | 常驻（为了“本次”累计） |
 | `LANMonitor`（ARP、主机名反查） | 10 秒 | 仅网络监控窗口打开时 |
 
@@ -95,14 +97,33 @@ open -n --env SJSTATS_EXPORT_DIR=/tmp/shots --env SJSTATS_EXPORT_LANGUAGE=en bui
 
 **私有接口。** HID 温度、责任进程、隐藏面板箭头都按符号或选择器在运行时查找，缺失时降级而不是崩溃。沿用这种写法。
 
+**清理（`SJStatsCore/Cleanup`）。** 安全模型参考 Maidang1/clear（MIT），只借鉴思路：
+- 只处理 `CleanupRule.builtIn` 白名单内的位置；规则路径相对用户主目录，测试用临时目录模拟主目录。
+- `CleanupScanner` 只读、不跟随符号链接，路径用 `realpath`（`FileStat.realPath`）规范化。不要用 `URL.resolvingSymlinksInPath`，它会去掉 `/private` 前缀。
+- 用户勾选后生成不可变的 `CleanupPlan`；`CleanupExecutor` 逐项复核（存在、非符号链接、inode 未变、真实路径仍在根目录与主目录内）后才交给 `FileRemover`。
+- 删除动作只通过注入的 `FileRemover` 完成，生产环境移到废纸篓；测试里绝不能用 `SystemTrash`。
+- 扫描与执行是阻塞的文件 I/O，界面侧在独立 DispatchQueue 上运行（`DiskCleanupModel`）。
+- 规则随设置变化：用 `CleanupRule.rules(for: CleanupSettings)`，`builtIn` 只是默认设置下的结果。设置存在 `Preferences.cleanup`。
+- 清理历史是独立 JSON 文件（`CleanupHistoryStore`），不放进 UserDefaults；测试用临时路径。
+- 清空废纸篓用 `NSAppleScript` 控制访达，依赖 `Resources/SJStats.entitlements` 与 Info.plist 的 `NSAppleEventsUsageDescription`；`build-app.sh` 签名时带上授权文件。错误 -1743 表示未授权。
+- 大文件（`LargeFileFinder`）产出 `ruleID == .largeFile`、`safety == .review` 的 `CleanupItem`，同样经 `CleanupExecutor` 复核；根目录是主目录下的各顶层文件夹（不能是主目录本身，复核会拒绝）。查找会触发“文稿”等授权，导出模式只截初始页。
+- 管理员操作只能通过 `AdminCommand` 生成固定命令（快照日期用正则校验），由 `AdminRunner` 以 AppleScript 执行；错误 -128 表示用户取消。“高级”页由 `CleanupSettings.showAdvancedActions` 控制，默认隐藏；导出模式直接渲染该页，不改偏好。
+
 **偏好设置。** `Preferences` 以 JSON 存在 UserDefaults（`preferences.v1`）。解码时每个字段缺失或非法都回落到默认值，新增字段无需迁移；旧值的兼容映射写在对应类型里，例如 `MenuBarItem(storedValue:)` 把旧的 `temperature` 映射为 `cpuTemperature`。
 
 ## 发布
 
-1. 修改 `Resources/Info.plist` 的 `CFBundleShortVersionString` 与 `CFBundleVersion`（构建号每次对外打包加 1）。
-2. 在 `CHANGE` 最上方补一条，写明改版本号的原因。
-3. `swift test` 通过后运行 `./scripts/build-dmg.sh`。
+1. 修改 `Resources/Info.plist` 的 `CFBundleShortVersionString` 与 `CFBundleVersion`（构建号每次对外发布加 1，Sparkle 按它比较新旧）。
+2. 在 `CHANGE` 最上方补一条 `## <版本>（构建号 <N>）— <日期>`，写明改版本号的原因；这一节会被 `release.sh` 取出作为更新说明。
+3. 提交推送后运行 `./scripts/release.sh`，确认后 `--publish`。发布到 GitHub 是对外操作，必须由用户明确要求。
 
-签名默认是临时签名；设置 `SIGN_IDENTITY` 环境变量可改用 Developer ID（脚本已启用 hardened runtime）。
+签名：`build-app.sh` 依次使用 `SIGN_IDENTITY`、登录钥匙串中的“SJStats Signing”自签名证书（`scripts/create-signing-cert.sh` 创建）、临时签名。对外发布必须用固定身份：临时签名每次构建身份不同，Sparkle 拒绝更新，系统授权也会失效。Sparkle.framework 由脚本复制进 `Contents/Frameworks` 并从内到外签名；自签名没有 Team ID，所以授权文件带 `disable-library-validation`，去掉会导致启动即崩溃。
 
-应用的唯一外部请求是公网 IP 查询（`PublicIPParser.endpoint`，可在设置中关闭）。新增任何联网行为都要在 README 的“数据来源与权限”一节说明。
+**自动更新。** `UpdateController.shared` 包装 Sparkle 的 `SPUStandardUpdaterController`：
+- 更新源与公钥在 Info.plist（`SUFeedURL` = `UpdateFeed.production`，测试会核对两者一致）。appcast 放在每个 Release 的附件里，靠 `releases/latest/download/` 重定向取最新。
+- Sparkle EdDSA 私钥在登录钥匙串，账户 `sjstats`；签名证书与私钥换掉任何一个都要谨慎，两个同时换会让已安装的用户无法升级。
+- 后台发现更新走“温和提醒”（面板底部标记 + `AlertNotifier.postUpdate`），只有 immediateFocus 或用户主动检查时才由 Sparkle 弹窗。
+- 测试模式：`SJSTATS_UPDATE_TEST_DIR` 下只跑更新流程并立即安装；`SJSTATS_FEED_URL` 覆盖更新源，只接受本机地址（`UpdateFeed.validatedOverride`）。`scripts/test-update.sh` 用独立 bundle id 与临时密钥做端到端验证。
+- 导出模式不启动更新器，设置截图里“更新”分区显示为不可用，属正常。
+
+外部请求只有两个：公网 IP 查询（`PublicIPParser.endpoint`）与检查更新（GitHub），都可在设置中关闭。新增任何联网行为都要在 README 的“数据来源与权限”一节说明。

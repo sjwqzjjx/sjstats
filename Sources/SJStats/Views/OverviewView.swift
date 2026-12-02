@@ -11,13 +11,13 @@ struct OverviewView: View {
             CPUCard(store: store)
             TopUsageCard(snapshot: store.processSnapshot, onShowAll: onShowProcesses)
             HStack(alignment: .top, spacing: 10) {
-                MemoryCard(memory: store.snapshot.memory)
+                MemoryCard(memory: store.snapshot.memory) { CleanupWindow.shared.show(store: store, page: .memory) }
                 NetworkCard(store: store)
             }
             // 行高取两张卡片中较高者，两张卡片随之等高。
             .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .top, spacing: 10) {
-                DiskCard(disk: store.snapshot.disk)
+                DiskCard(disk: store.snapshot.disk) { CleanupWindow.shared.show(store: store, page: .disk) }
                 SensorsCard(sensors: store.snapshot.sensors)
             }
             .fixedSize(horizontal: false, vertical: true)

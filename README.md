@@ -65,9 +65,9 @@
 - **概览**
   - CPU：总使用率、用户与系统占比、按核心类别分组的每核负载、平均负载、温度。
   - 占用最高：CPU 与内存各列前三名。
-  - 内存：App、联动、已压缩、可用、已使用交换，以及内存压力。
+  - 内存：App、联动、已压缩、可用、已使用交换，以及内存压力；可进入内存优化页。
   - 网络：上下行速率、趋势、本次启动的累计流量。
-  - 磁盘：容量与读写速率。
+  - 磁盘：容量与读写速率，以及进入清理窗口的入口。
   - 传感器：GPU、功耗、风扇、电池。
 - **进程**
   - 分为应用、命令行、系统三类，同一应用的辅助进程合并为一组。
@@ -86,11 +86,36 @@
 - **局域网**：本机网络信息与在线设备（IP、MAC、主机名、随机 MAC 标记），以及本机与各设备之间的流量。可手动扫描网段。
 - **拓扑**：应用 → 本机 → 目的地（网关、局域网设备、互联网主机），连线粗细表示流量大小。
 
+**清理窗口**
+
+- **内存**：不提供“一键释放内存”——macOS 会把空闲内存用作缓存，强行清空只会让系统重新读盘。
+  - 根据内存压力与交换用量给出结论和建议，并显示已用、压力、已压缩、交换、文件缓存。
+  - 列出占用内存最多的应用（不含系统核心服务和其他用户的应用），勾选后正常退出；应用会自行提示保存文档。
+  - 5 秒后显示已用内存的前后变化；仍未退出的应用可以单独强制退出（需再次确认）。
+  - 点击“内存压力”告警通知会直接打开这一页，点击“磁盘将满”告警会打开磁盘页。
+- **磁盘**：扫描可安全清理的内容，按类别分组列出，勾选后移到废纸篓。
+  - 类别：应用缓存（`~/Library/Caches`，不含 `com.apple.*`）、超过 7 天未更新的日志与崩溃报告、包管理器下载缓存（Homebrew、npm、pnpm、pip、Yarn、Go、Gradle、Cargo）、开发工具（Xcode DerivedData、Archives、iOS DeviceSupport、模拟器缓存）、Go 模块缓存、“下载”文件夹中超过 30 天的安装包（dmg、pkg、zip、xip、iso）。
+  - 日志保留天数、安装包天数可在设置的“清理”分区调整；右键某项可选“不再显示此项”，排除列表也在设置中管理。
+  - 只扫描内置白名单位置，不会触碰文档和系统文件；扫描只读取，不跟随符号链接。
+  - 对应应用正在运行的缓存标注“运行中”，“需确认”级别的项目（pnpm 存储、Go 模块）都默认不勾选。
+  - 执行前逐项复核：仍是扫描时的同一个文件（卷号 + inode）、不是符号链接、真实路径仍在白名单目录内，任何一项不符就跳过并说明原因。
+  - 默认移到废纸篓；设置中可开启“安全项目直接删除”，“需确认”级别的项目仍然移到废纸篓。
+  - “清空废纸篓…”通过“访达”执行，首次使用需在“系统设置 › 隐私与安全性 › 自动化”中允许。
+- **大文件**：点击“开始查找”后，在个人文件夹中找出不小于阈值（100 MB、500 MB、1 GB、5 GB）的文件，按大小排序。
+  - 不查找资源库、应用程序、隐藏文件夹、软件包内部（如照片图库）以及 `node_modules`、`Pods` 等依赖目录。
+  - 都是你自己的文件，因此一律不默认勾选；移走时同样逐项复核，并且始终移到废纸篓，不受“直接删除”设置影响。
+- **高级**（默认隐藏，在“设置 › 清理 › 显示高级操作”中开启）：需要管理员密码，由系统弹出授权窗口。
+  - 清除文件缓存：运行 `/usr/sbin/purge`，并显示前后文件缓存的变化。通常没有必要，界面上会提示副作用。
+  - 时间机器本地快照：列出启动磁盘上的本地快照（`tmutil listlocalsnapshots /`），勾选后用 `tmutil deletelocalsnapshots` 删除。
+- **历史**：记录每次磁盘清理与退出应用的时间、数量和释放的空间（保存在 `~/Library/Application Support/SJStats/cleanup-history.json`，最多 100 条）。
+  - 移到废纸篓可以恢复；清空废纸篓后才会释放空间。
+
 **设置**
 
 - 语言：跟随系统、简体中文、English，切换后立即生效。
 - 主题：跟随系统、浅色、深色。
 - 菜单栏显示项、刷新频率（1、2、5 秒）、登录时启动、是否显示公网 IP。
+- 更新：自动检查更新（默认开启，每天最多一次）、自动下载并安装（默认关闭）、立即检查。
 - 告警：CPU 过高、内存压力、温度过高、磁盘将满。可设阈值、持续时长和提醒间隔，通过系统通知推送。
 
 ## 系统要求
@@ -101,9 +126,14 @@
 
 ## 数据来源与权限
 
-所有系统数据都在本机读取，不需要 root 权限，不安装特权 helper，也不上报任何数据。
+所有系统数据都在本机读取，不需要 root 权限，不安装特权 helper，也不上报任何数据。只有清理窗口“高级”页的两个操作（默认隐藏）需要管理员密码，每次都由系统弹窗确认。
 
-唯一的外部请求是**公网 IP 查询**：网络面板打开时，最多每 5 分钟向 `https://api.ipify.org` 发送一次不带参数的 GET 请求，只用于显示本机的公网 IP。可在“设置 › 通用 › 显示公网 IP”中关闭，关闭后不会发出任何外部请求。
+应用只有两类外部请求，都可以在设置中关闭：
+
+- **公网 IP 查询**：网络面板打开时，最多每 5 分钟向 `https://api.ipify.org` 发送一次不带参数的 GET 请求，只用于显示本机的公网 IP。可在“设置 › 通用 › 显示公网 IP”中关闭。
+- **检查更新**：每天最多一次，从 `https://github.com/sjwqzjjx/sjstats/releases/latest/download/appcast.xml` 读取更新清单；有新版本并经你同意（或开启了自动安装）时，再从同一个 GitHub Release 下载 dmg。不上报系统信息（`SUEnableSystemProfiling` 关闭）。可在“设置 › 更新 › 自动检查更新”中关闭。
+
+两项都关闭后，SJStats 不会发出任何外部请求。
 
 | 数据 | 来源 | 说明 |
 |---|---|---|
@@ -114,6 +144,7 @@
 | 网卡名称与类型 | SystemConfiguration | 例如“Ethernet”“Wi-Fi” |
 | Wi-Fi 发送速率与频段 | CoreWLAN | 未连接或系统未提供时不显示 |
 | 公网 IP | `https://api.ipify.org` | 可在设置中关闭 |
+| 检查更新 | GitHub Release 中的 `appcast.xml`（Sparkle 2） | 更新包需通过 EdDSA 签名校验；可在设置中关闭 |
 | 本用户进程 | `sysctl KERN_PROC_ALL`、`proc_pid_rusage` | 每秒精确读取 |
 | 其他用户进程 | 系统自带的 setuid 程序 `/bin/ps` | 每 2.5 秒一次；内存为 RSS |
 | 按应用的网络流量、连接、端口 | sysctl `net.inet.{tcp,udp}.pcblist_n` | 与 netstat 同源，覆盖全部进程；在进程内解析 |
@@ -128,6 +159,15 @@
 - 内核会过滤从子进程或终端启动的程序读到的套接字表和 ARP 表。因此 SJStats 在进程内直接读取，并且**必须以 .app 方式启动**（双击或 `open`）才能看到网络和局域网数据。直接在终端运行可执行文件时，这些页面是空的。
 - 用到了私有接口（HID 温度、SMC），无法上架 App Store，只能直接分发。
 - 系统进程的 CPU 要等两次 `ps` 采样之后才有数值，面板打开后约需 2.5 秒。
+
+**清理功能涉及的文件访问**
+
+- 清理只在你点击“移到废纸篓”并确认后才会修改文件，且只限用户主目录下的白名单位置：`~/Library/Caches`、`~/Library/Logs`、`~/.npm/_cacache`、`~/Library/pnpm/store`、`~/.gradle/caches`、`~/.cargo/registry/cache`、`~/go/pkg/mod`、`~/Library/Developer` 下的 Xcode 与模拟器缓存、`~/Downloads` 中的旧安装包。
+- 首次扫描“下载”文件夹时系统会询问是否允许访问；拒绝后只是不显示安装包一类。
+- “大文件”查找会读取主目录下的各个文件夹（“桌面”“文稿”等首次会询问授权），只在你点击“开始查找”后进行；移到废纸篓前需要确认。
+- “高级”页的操作通过 AppleScript `do shell script … with administrator privileges` 执行，命令固定为 `/usr/sbin/purge` 与 `/usr/bin/tmutil deletelocalsnapshots <日期>`，日期参数逐个校验格式。读取快照列表运行 `/usr/bin/tmutil listlocalsnapshots /`，不需要密码。
+- 清空废纸篓需要“自动化”授权（控制“访达”），应用为此带有 `com.apple.security.automation.apple-events` 授权。
+- 不需要“完全磁盘访问”权限，不安装特权 helper。
 
 ## 目录结构
 
@@ -147,17 +187,23 @@ sjstats/
 │   │   ├── Network/           套接字表、流量汇总、局域网、拓扑
 │   │   ├── Sensors/           SMC、HID 温度、GPU、电池
 │   │   ├── Alerts/            告警判定
+│   │   ├── Cleanup/           清理规则、只读扫描、清理计划与复核执行
 │   │   ├── Preferences/       偏好设置模型
 │   │   ├── Localization/      运行时多语言（中文原文为键，英文对照表）
 │   │   └── Support/           格式化、sysctl、命令执行等工具
 │   └── SJStats/               应用与界面
 │       ├── App/               入口、菜单栏、数据仓库、设置、通知、结束进程
+│       ├── Cleanup/           清理窗口与磁盘清理页
 │       └── Views/             面板、进程、网络窗口、设置等视图
 ├── Tests/SJStatsCoreTests/    单元测试与真实系统采样测试
 ├── docs/images/               README 中的截图
 ├── scripts/
-│   ├── build-app.sh           构建并组装 SJStats.app
-│   └── build-dmg.sh           构建 dmg 安装包
+│   ├── build-app.sh           构建并组装 SJStats.app（含 Sparkle.framework）并签名
+│   ├── build-dmg.sh           构建 dmg 安装包
+│   ├── release.sh             发布：检查、测试、打包、生成签名的 appcast、上传 GitHub Release
+│   ├── test-update.sh         自动升级的本机端到端测试
+│   ├── create-signing-cert.sh 创建固定的自签名代码签名证书
+│   └── lib/                   签名与 appcast 的公共函数
 ├── CHANGE                     版本变更记录
 ├── LICENSE                    MIT 许可证
 └── build/                     打包产物（不纳入版本控制）
@@ -201,7 +247,7 @@ open -n --env SJSTATS_EXPORT_DIR=/tmp/sjstats-shots build/SJStats.app
 
 脚本依次完成：
 
-1. 以 release 配置构建，组装成 `build/SJStats.app`，并用临时签名（ad-hoc）签名。
+1. 以 release 配置构建，组装成 `build/SJStats.app`（内含 Sparkle.framework），并签名（签名身份见下文）。
 2. 把应用和“应用程序”文件夹的快捷方式放进一个临时目录，用系统自带的 `hdiutil` 生成压缩镜像。
 3. 校验镜像完整性。
 
@@ -213,31 +259,68 @@ open -n --env SJSTATS_EXPORT_DIR=/tmp/sjstats-shots build/SJStats.app
 ./scripts/build-app.sh
 ```
 
-### 发布新版本
+### 签名身份
 
-1. 修改 `Resources/Info.plist`：
-   - `CFBundleShortVersionString`：显示版本，如 `1.0.2`。
-   - `CFBundleVersion`：构建号，每次对外打包加 1。
-2. 在 [CHANGE](CHANGE) 最上方补一条记录，写明改版本号的原因和这一版的变化。
-3. 运行 `swift test` 确认测试全部通过。
-4. 运行 `./scripts/build-dmg.sh` 打包。
-5. （可选）挂载检查内容与签名：
+自动升级与系统授权都依赖**固定的签名身份**：新旧版本的签名身份一致，Sparkle 才会安装更新，系统才会保留“下载”文件夹、控制“访达”等授权。临时签名（ad-hoc）的身份是二进制哈希，每次构建都不同，因此不能用于对外发布。
+
+没有 Apple 开发者账号时，使用自签名证书。只需在构建用的 Mac 上创建一次：
 
 ```bash
-hdiutil attach build/SJStats-1.0.1.dmg -nobrowse -readonly
-codesign --verify --strict /Volumes/SJStats\ 1.0.1/SJStats.app
+./scripts/create-signing-cert.sh
+```
+
+- 证书名为“SJStats Signing”，保存在登录钥匙串，有效期 20 年。之后 `build-app.sh` 会自动使用它；首次签名时系统会询问是否允许 codesign 使用密钥，输入登录密码并点“始终允许”。
+- **务必备份**：在“钥匙串访问” › 登录 › 我的证书中，把“SJStats Signing”导出为 .p12 并离线保存。证书丢失后，已安装的版本就无法再自动升级。换一台 Mac 构建时导入这个 .p12 即可。
+- 签名身份的选择顺序：环境变量 `SIGN_IDENTITY`（填 Developer ID，或填 `-` 强制临时签名）→ “SJStats Signing”证书 → 临时签名（会给出警告）。
+- 钥匙串中有多个同名证书时脚本会报错退出，避免签名身份不确定。
+- hardened runtime 的库验证要求框架与主程序属于同一开发者团队，自签名和临时签名都没有团队编号，因此 `SJStats.entitlements` 带有 `com.apple.security.cs.disable-library-validation`，否则无法加载 Sparkle。改用 Developer ID 后可以去掉。
+
+### 发布新版本
+
+首次发布前的一次性准备（换一台 Mac 时导入备份即可）：
+
+1. `./scripts/create-signing-cert.sh` 创建签名证书（见上文“签名身份”）。
+2. 生成 Sparkle 更新签名密钥，公钥已写在 `Info.plist` 的 `SUPublicEDKey`：
+
+   ```bash
+   .build/artifacts/sparkle/Sparkle/bin/generate_keys --account sjstats      # 已生成过则只显示公钥
+   .build/artifacts/sparkle/Sparkle/bin/generate_keys --account sjstats -x ~/sjstats-sparkle-private.key   # 导出备份
+   ```
+
+   **私钥务必离线备份**（导出后从磁盘移走）。私钥丢失后，已安装的用户将无法再收到更新。
+3. 安装并登录 GitHub 命令行工具（只在用 `--publish` 自动上传时需要）：`brew install gh && gh auth login`。
+
+每次发布：
+
+1. 修改 `Resources/Info.plist`：
+   - `CFBundleShortVersionString`：显示版本，如 `1.2.0`。
+   - `CFBundleVersion`：构建号，每次对外发布加 1。Sparkle 按它判断新旧，必须大于线上版本。
+2. 在 [CHANGE](CHANGE) 最上方补一条 `## <版本号>（构建号 <N>）— <日期>` 的记录，这一节会作为更新说明显示给用户。
+3. 提交并推送，然后运行：
+
+```bash
+./scripts/release.sh            # 检查、测试、打包，生成 build/release/<版本号>/ 下的 dmg、appcast.xml、更新说明
+./scripts/release.sh --publish  # 确认无误后创建 GitHub Release 并上传
+```
+
+`release.sh` 会检查：CHANGE 中有这一版的记录；构建号大于线上 appcast 中的最新版本；签名身份固定；钥匙串中的 Sparkle 公钥与 `Info.plist` 一致。没有 `gh` 时按脚本提示在网页上手动创建 Release：上传 dmg 与 `appcast.xml` 两个附件，并且不要标为 pre-release（否则 `latest` 地址不会指向它）。
+
+改动打包或更新相关代码后，可以在本机跑一遍端到端升级测试（不联网，不影响正在使用的 SJStats）：
+
+```bash
+./scripts/build-app.sh && ./scripts/test-update.sh
 ```
 
 可以用以下命令修改版本号，也可以直接编辑文件：
 
 ```bash
-/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.0.2' Resources/Info.plist
-/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 3' Resources/Info.plist
+/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.2.0' Resources/Info.plist
+/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 5' Resources/Info.plist
 ```
 
 ### 在其他 Mac 上安装
 
-目前的安装包只有临时签名，没有经过 Apple 公证，在其他 Mac 上首次打开会提示“无法验证开发者”。可以任选一种方式放行：
+目前的安装包使用自签名证书，没有经过 Apple 公证，在其他 Mac 上首次打开会提示“无法验证开发者”。可以任选一种方式放行：
 
 - 在“应用程序”中右键点击 SJStats，选择“打开”，再确认一次。
 - 或在终端执行：
