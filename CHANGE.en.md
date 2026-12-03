@@ -16,6 +16,15 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.4.0 (build 7) — 2026-12-03
+
+**Why the version changed:** the new **Battery** tab in the panel and the battery menu bar item are new features, so the minor version goes up.
+
+- New **Battery** tab in the panel: charge level and charging state, estimated time to full or remaining, and the power adapter; health (max capacity / design capacity, with **Service Recommended** below 80%), cycle count and max capacity; temperature, voltage, current and power.
+- New **Battery Level** menu bar item showing the charge percentage, labeled CHG while charging.
+- The Battery tab and menu bar item appear only on Macs with a built-in battery; desktops don't show them.
+- Battery information is read from the system's AppleSmartBattery, refreshed every 5 seconds only while the Battery tab is open, and needs no extra permission.
+
 ## 1.3.0 (build 6) — 2026-12-03
 
 **Why the version changed:** the new **Uninstall** page in the Cleanup window is a new feature, so the minor version goes up.
