@@ -24,6 +24,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.setNetworkDetail("export", visible: true)
             store.setLANMonitoring(true)
             store.setOverviewMonitoring(true)
+            // 没有电池的 Mac 可设置 SJSTATS_EXPORT_BATTERY_DEMO=1，用演示读数截取“电池”页与菜单栏电量。
+            if MonitorStore.batteryInstalled {
+                store.setBatteryMonitoring(true)
+            } else if ProcessInfo.processInfo.environment["SJSTATS_EXPORT_BATTERY_DEMO"] == "1" {
+                store.batteryOverride = .sample
+            }
             // 等两轮采样，保证有差值数据和一段曲线。
             Task {
                 try? await Task.sleep(for: .seconds(4))

@@ -70,7 +70,7 @@ struct SettingsView: View {
 
     private var menuBarSection: some View {
         Section {
-            ForEach(MenuBarItem.allCases) { item in
+            ForEach(MenuBarItem.allCases.filter { $0 != .battery || store.hasBattery }) { item in
                 Toggle(item.title, isOn: menuBarBinding(item))
             }
         } header: {
