@@ -5,7 +5,10 @@
 <h1 align="center">SJStats</h1>
 
 <p align="center">
-  <a href="https://github.com/sjwqzjjx/sjstats/releases/latest">下载最新版本</a>
+  <a href="https://github.com/sjwqzjjx/sjstats/releases/latest"><img src="https://img.shields.io/github/v/release/sjwqzjjx/sjstats?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=0a84ff" alt="最新版本"></a>
+  <a href="https://github.com/sjwqzjjx/sjstats/releases"><img src="https://img.shields.io/github/downloads/sjwqzjjx/sjstats/total?label=%E4%B8%8B%E8%BD%BD%E6%AC%A1%E6%95%B0&color=30d158" alt="下载次数"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555?logo=apple" alt="macOS 14+ · Apple Silicon">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/sjwqzjjx/sjstats?label=%E8%AE%B8%E5%8F%AF%E8%AF%81" alt="许可证"></a>
 </p>
 
 原生 SwiftUI 编写的 macOS 菜单栏系统监控工具。抬头看一眼菜单栏，就能知道 CPU、GPU、内存、磁盘、风扇和网络的使用情况；点开面板可以查看进程、按应用的网络流量、局域网设备和连接拓扑，还可以清理内存与磁盘。新版本会自动提醒并一键升级。
