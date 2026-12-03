@@ -17,7 +17,7 @@
 
 SJStats is a native SwiftUI system monitor that lives in the macOS menu bar. A glance at the menu bar tells you how the CPU, GPU, memory, disk, fans and network are doing. Open the panel for processes, per-app network traffic, LAN devices and the connection topology. It can also free up memory and clean up disk space. New versions are announced in the app and install with one click.
 
-The app is fully localized in Simplified Chinese and English. See [CHANGE.md](CHANGE.md) for the version history (in Chinese).
+The app is fully localized in Simplified Chinese and English. See [CHANGE.en.md](CHANGE.en.md) for the version history.
 
 ## Download and install
 
@@ -289,7 +289,8 @@ sjstats/
 │   ├── create-signing-cert.sh Creates the fixed self-signed code-signing certificate
 │   └── lib/                   Shared signing and appcast functions
 ├── README.en.md               This file (English README)
-├── CHANGE.md                  Version history
+├── CHANGE.md                  Version history (Chinese)
+├── CHANGE.en.md               Version history (English)
 ├── LICENSE                    MIT license
 └── build/                     Build output (not under version control)
 ```
@@ -383,7 +384,7 @@ For each release:
 1. Edit `Resources/Info.plist`:
    - `CFBundleShortVersionString`: the displayed version, such as `1.2.0`.
    - `CFBundleVersion`: the build number. Increase it by 1 for every public release. Sparkle compares versions by this number, so it must be higher than the released version.
-2. Add an entry `## <version>（构建号 <N>）— <date>` at the top of [CHANGE.md](CHANGE.md). This section is shown to users as the release notes. Keep the heading format exactly as shown: `release.sh` looks for it.
+2. Add an entry `## <version>（构建号 <N>）— <date>` at the top of [CHANGE.md](CHANGE.md). This section is shown to users as the release notes. Keep the heading format exactly as shown: `release.sh` looks for it. Add the matching English entry to [CHANGE.en.md](CHANGE.en.md), with the heading `## <version> (build <N>) — <date>`.
 3. Commit and push, then run:
 
 ```bash
@@ -392,7 +393,7 @@ For each release:
 ```
 
 `release.sh` checks that:
-- CHANGE.md has an entry for this version;
+- CHANGE.md and CHANGE.en.md both have an entry for this version;
 - the build number is higher than the newest one in the published appcast;
 - the signing identity is fixed;
 - the Sparkle public key in the keychain matches `Info.plist`.

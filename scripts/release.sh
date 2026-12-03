@@ -6,7 +6,7 @@
 #   ./scripts/release.sh --publish  生成后用 gh 创建 GitHub Release 并上传 dmg 与 appcast.xml
 #
 # 前提：
-#   - 已修改 Resources/Info.plist 的版本号与构建号，并在 CHANGE.md 最上方写好这一版的记录；
+#   - 已修改 Resources/Info.plist 的版本号与构建号，并在 CHANGE.md 与 CHANGE.en.md 最上方写好这一版的记录；
 #   - 登录钥匙串中有签名证书（create-signing-cert.sh）与 Sparkle 私钥（generate_keys --account sjstats）。
 set -euo pipefail
 
@@ -33,6 +33,7 @@ echo "== 发布 SJStats $VERSION（构建号 $BUILD）"
 grep -qF "## $VERSION（构建号 $BUILD）" CHANGE.md || fail "CHANGE.md 中没有“## $VERSION（构建号 $BUILD）”的记录。"
 NOTES="$(extract_release_notes "$VERSION" CHANGE.md)"
 [ -n "$NOTES" ] || fail "CHANGE.md 中 $VERSION 的记录是空的。"
+grep -qF "## $VERSION (build $BUILD)" CHANGE.en.md || fail "CHANGE.en.md 中没有“## $VERSION (build $BUILD)”的英文记录。"
 
 # 2. 构建号必须大于线上最新版本，否则已安装的用户收不到这次更新。
 ONLINE="$(curl -fsL --max-time 20 "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PLIST")" 2>/dev/null \

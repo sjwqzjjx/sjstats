@@ -17,7 +17,7 @@
 
 原生 SwiftUI 编写的 macOS 菜单栏系统监控工具。抬头看一眼菜单栏，就能知道 CPU、GPU、内存、磁盘、风扇和网络的使用情况；点开面板可以查看进程、按应用的网络流量、局域网设备和连接拓扑，还可以清理内存与磁盘。新版本会自动提醒并一键升级。
 
-当前版本见 [CHANGE.md](CHANGE.md)。
+当前版本见 [CHANGE.md](CHANGE.md)（[English](CHANGE.en.md)）。
 
 ## 下载与安装
 
@@ -258,6 +258,7 @@ sjstats/
 │   └── lib/                   签名与 appcast 的公共函数
 ├── README.en.md               英文版说明
 ├── CHANGE.md                  版本变更记录
+├── CHANGE.en.md               版本变更记录（英文版）
 ├── LICENSE                    MIT 许可证
 └── build/                     打包产物（不纳入版本控制）
 ```
@@ -348,7 +349,7 @@ open -n --env SJSTATS_EXPORT_DIR=/tmp/sjstats-shots build/SJStats.app
 1. 修改 `Resources/Info.plist`：
    - `CFBundleShortVersionString`：显示版本，如 `1.2.0`。
    - `CFBundleVersion`：构建号，每次对外发布加 1。Sparkle 按它判断新旧，必须大于线上版本。
-2. 在 [CHANGE.md](CHANGE.md) 最上方补一条 `## <版本号>（构建号 <N>）— <日期>` 的记录，这一节会作为更新说明显示给用户。
+2. 在 [CHANGE.md](CHANGE.md) 最上方补一条 `## <版本号>（构建号 <N>）— <日期>` 的记录，这一节会作为更新说明显示给用户；同时在 [CHANGE.en.md](CHANGE.en.md) 补上对应的英文记录，标题写成 `## <版本号> (build <N>) — <日期>`。
 3. 提交并推送，然后运行：
 
 ```bash
@@ -356,7 +357,7 @@ open -n --env SJSTATS_EXPORT_DIR=/tmp/sjstats-shots build/SJStats.app
 ./scripts/release.sh --publish  # 确认无误后创建 GitHub Release 并上传
 ```
 
-`release.sh` 会检查：CHANGE.md 中有这一版的记录；构建号大于线上 appcast 中的最新版本；签名身份固定；钥匙串中的 Sparkle 公钥与 `Info.plist` 一致。没有 `gh` 时按脚本提示在网页上手动创建 Release：上传 dmg 与 `appcast.xml` 两个附件，并且不要标为 pre-release（否则 `latest` 地址不会指向它）。
+`release.sh` 会检查：CHANGE.md 与 CHANGE.en.md 中都有这一版的记录；构建号大于线上 appcast 中的最新版本；签名身份固定；钥匙串中的 Sparkle 公钥与 `Info.plist` 一致。没有 `gh` 时按脚本提示在网页上手动创建 Release：上传 dmg 与 `appcast.xml` 两个附件，并且不要标为 pre-release（否则 `latest` 地址不会指向它）。
 
 改动打包或更新相关代码后，可以在本机跑一遍端到端升级测试（不联网，不影响正在使用的 SJStats）：
 
