@@ -11,6 +11,7 @@ public enum MenuBarItem: String, Sendable, Equatable, CaseIterable, Codable, Ide
     case disk
     case fan
     case network
+    case battery
 
     public var id: String { rawValue }
 
@@ -24,6 +25,7 @@ public enum MenuBarItem: String, Sendable, Equatable, CaseIterable, Codable, Ide
         case .disk: L("SSD 使用率")
         case .fan: L("风扇转速")
         case .network: L("上下行网速")
+        case .battery: L("电池电量")
         }
     }
 

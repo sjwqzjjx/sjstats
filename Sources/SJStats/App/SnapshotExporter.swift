@@ -14,11 +14,16 @@ enum SnapshotExporter {
     static func export(store: MonitorStore, to directory: URL) {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let content = StatusBarContent(snapshot: store.snapshot, items: MenuBarItem.allCases)
+            let demoBattery = store.batteryOverride.map {
+                BatteryReading(level: $0.level, isCharging: $0.isCharging, isOnAC: $0.isOnAC, minutesRemaining: nil)
+            }
+            let content = StatusBarContent(
+                snapshot: store.snapshot, items: MenuBarItem.allCases, battery: demoBattery.map { .some($0) }
+            )
             try write(StatusBarView(content: content).padding(6).background(Color.white), appearance: .aqua,
                       to: directory.appendingPathComponent("statusbar.png"))
             for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                for tab in PopoverTab.allCases {
+                for tab in PopoverTab.visible(hasBattery: store.hasBattery) {
                     try write(PopoverRootView(store: store, initialTab: tab).background(.background),
                               appearance: appearance,
                               to: directory.appendingPathComponent("\(tab.rawValue)-\(name).png"))

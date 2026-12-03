@@ -2,7 +2,7 @@ import SJStatsCore
 import SwiftUI
 
 enum PopoverTab: String, CaseIterable, Identifiable {
-    case overview, processes, network
+    case overview, processes, network, battery
 
     var id: String { rawValue }
 
@@ -11,7 +11,13 @@ enum PopoverTab: String, CaseIterable, Identifiable {
         case .overview: L("概览")
         case .processes: L("进程")
         case .network: L("网络")
+        case .battery: L("电池")
         }
+    }
+
+    /// 面板上显示的页签：没有电池时不显示“电池”。
+    static func visible(hasBattery: Bool) -> [PopoverTab] {
+        allCases.filter { $0 != .battery || hasBattery }
     }
 
     var glyph: Glyph {
@@ -19,6 +25,7 @@ enum PopoverTab: String, CaseIterable, Identifiable {
         case .overview: .overview
         case .processes: .processes
         case .network: .network
+        case .battery: .battery
         }
     }
 }
@@ -30,13 +37,13 @@ struct PopoverRootView: View {
 
     init(store: MonitorStore, initialTab: PopoverTab = .overview) {
         self.store = store
-        _tab = State(initialValue: initialTab)
+        _tab = State(initialValue: initialTab == .battery && !store.hasBattery ? .overview : initialTab)
     }
 
     var body: some View {
         VStack(spacing: 12) {
             HeaderView(store: store)
-            TabBar(selection: $tab)
+            TabBar(tabs: PopoverTab.visible(hasBattery: store.hasBattery), selection: $tab)
             content
             FooterView { SettingsWindow.shared.show(store: store) }
         }
@@ -57,6 +64,8 @@ struct PopoverRootView: View {
             ProcessesView(store: store)
         case .network:
             NetworkAppsView(store: store) { NetworkMonitorWindow.shared.show(store: store) }
+        case .battery:
+            BatteryView(store: store)
         }
     }
 }
@@ -106,11 +115,12 @@ private struct ThermalBadge: View {
 }
 
 private struct TabBar: View {
+    let tabs: [PopoverTab]
     @Binding var selection: PopoverTab
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(PopoverTab.allCases) { tab in
+            ForEach(tabs) { tab in
                 Button {
                     selection = tab
                 } label: {

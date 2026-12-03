@@ -15,7 +15,8 @@ struct StatusBarContent: Equatable {
     /// nil 表示不显示网速段。
     let network: (upload: String, download: String)?
 
-    init(snapshot: SystemSnapshot, items: [MenuBarItem]) {
+    /// `battery` 默认取快照里的电池读数；导出模式可传入演示读数。没有电池时不显示电池段。
+    init(snapshot: SystemSnapshot, items: [MenuBarItem], battery: BatteryReading?? = nil) {
         let sensors = snapshot.sensors
         let chips = [
             Self.chip(
@@ -44,7 +45,13 @@ struct StatusBarContent: Equatable {
                 isWide: false
             )
             : nil
-        metrics = (chips + [memory, disk, fan]).compactMap { $0 }
+        let batteryReading = battery ?? sensors.battery
+        let batteryMetric = items.contains(.battery)
+            ? batteryReading.map {
+                Metric(id: "BAT", value: Format.percent($0.level), label: $0.isCharging ? "CHG" : "BAT", isWide: false)
+            }
+            : nil
+        metrics = (chips + [memory, disk, fan, batteryMetric]).compactMap { $0 }
         network = items.contains(.network)
             ? (Format.compactRate(snapshot.network?.uploadPerSecond ?? 0),
                Format.compactRate(snapshot.network?.downloadPerSecond ?? 0))
@@ -118,8 +125,8 @@ private struct MetricSegment: View {
                 .opacity(0.75)
         }
         .lineLimit(1)
-        // 风扇转速可达 4 位数，单独加宽。
-        .frame(width: metric.isWide ? 58 : (metric.id == "FAN" ? 36 : 32))
+        // 风扇转速可达 4 位数、电量可达 100%，单独加宽。
+        .frame(width: metric.isWide ? 58 : (metric.id == "FAN" || metric.id == "BAT" ? 36 : 32))
     }
 }
 

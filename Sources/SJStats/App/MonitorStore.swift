@@ -19,6 +19,19 @@ final class MonitorStore {
     private(set) var lanSnapshot: LANSnapshot = .empty
     private(set) var networkOverview: NetworkOverview = .empty
     private(set) var publicIP: String?
+    /// 电池详情：只在“电池”页打开时读取；没有内置电池时为 nil。
+    private(set) var batteryDetails: BatteryDetails?
+    /// 导出模式在没有电池的 Mac 上用演示读数展示界面；设置后不再读取真实数据。
+    @ObservationIgnored var batteryOverride: BatteryDetails? {
+        didSet { if let batteryOverride { batteryDetails = batteryOverride } }
+    }
+    @ObservationIgnored private var batteryTask: Task<Void, Never>?
+    /// 启动时检查一次是否有内置电池（台式机没有，也不会中途出现）。
+    static let batteryInstalled = BatteryDetailsReader.read() != nil
+    /// 没有电池的 Mac 不显示“电池”页与菜单栏电量选项。
+    var hasBattery: Bool { batteryOverride != nil || Self.batteryInstalled }
+    /// 电池读数变化慢，“电池”页打开期间按此间隔刷新。
+    static let batteryInterval: Duration = .seconds(5)
     private(set) var isScanningLAN = false
     /// 最近触发的告警，新的在前。
     private(set) var recentAlerts: [AlertEvent] = []
@@ -108,6 +121,21 @@ final class MonitorStore {
             guard let self, let name else { return }
             self.machineName = name
             UserDefaults.standard.set(name, forKey: key)
+        }
+    }
+
+    /// “电池”页打开期间读取电池详情，关闭时停止。
+    func setBatteryMonitoring(_ active: Bool) {
+        batteryTask?.cancel()
+        batteryTask = nil
+        guard active, batteryOverride == nil else { return }
+        batteryTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let details = await Task.detached(priority: .utility) { BatteryDetailsReader.read() }.value
+                guard !Task.isCancelled, let self else { break }
+                self.batteryDetails = details
+                try? await Task.sleep(for: Self.batteryInterval)
+            }
         }
     }
 
