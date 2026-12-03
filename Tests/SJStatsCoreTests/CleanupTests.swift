@@ -74,7 +74,7 @@ struct CleanupRuleTests {
         let rules = CleanupRule.builtIn
         #expect(Set(rules.map(\.id)).count == rules.count)
         #expect(rules.allSatisfy { !$0.root.hasPrefix("/") && !$0.root.contains("..") && !$0.root.isEmpty })
-        #expect(Set(rules.map(\.category)) == Set(CleanupCategory.allCases).subtracting([.largeFiles]))
+        #expect(Set(rules.map(\.category)) == Set(CleanupCategory.allCases).subtracting([.largeFiles, .appLeftovers]))
         #expect(!rules.contains { $0.id == .largeFile })
     }
 

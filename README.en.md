@@ -38,6 +38,7 @@ Requires macOS 14 or later on a Mac with Apple Silicon.
 macOS asks for permission the first time you use some features:
 - To clean up installers in the Downloads folder, allow access to the Downloads folder.
 - To empty the Trash, allow SJStats to control Finder.
+- Uninstalling an app installed from the App Store needs an administrator password; moving sandbox containers may make macOS ask whether SJStats can access data from other apps.
 
 Declining does not affect anything else.
 
@@ -104,7 +105,7 @@ Declining does not affect anything else.
 
 **Cleanup window** (left: Memory, right: Disk)
 
-- The sidebar switches between Memory, Disk, Large Files and History. An **Advanced** page appears when advanced actions are turned on.
+- The sidebar switches between Memory, Disk, Large Files, Uninstall and History. An **Advanced** page appears when advanced actions are turned on.
 - Memory page: first a verdict on the memory state, then memory used, pressure, compressed memory, swap and file cache.
   - Below that is a list of the apps using the most memory. Select any of them to quit them normally.
 - Disk page: caches, logs and installers that are safe to remove, grouped by category. Selected items are moved to the Trash.
@@ -179,7 +180,12 @@ Declining does not affect anything else.
 - **Advanced** (hidden by default; turn on **Settings › Cleanup › Show advanced actions**): these actions need an administrator password, entered in a system authorization dialog.
   - Purge the file cache: runs `/usr/sbin/purge` and shows how the file cache changed. This is rarely useful, and the page explains the side effects.
   - Time Machine local snapshots: lists the local snapshots on the startup disk (`tmutil listlocalsnapshots /`); selected snapshots are deleted with `tmutil deletelocalsnapshots`.
-- **History**: records the time, item count and space freed for every disk cleanup and every time apps are quit. It is stored in `~/Library/Application Support/SJStats/cleanup-history.json`, up to 100 entries.
+- **Uninstall**: lists the apps in the Applications folders (including `~/Applications`) with their size and last-used date, sortable by name, size or last used. Apple's built-in apps are not included.
+  - Select an app to look for what it left in Library: application support files, caches, preferences, sandbox and group containers, saved window state, web data, logs and crash reports, launch agents and application scripts.
+  - Items matched exactly by bundle ID are selected by default. Items matched only by app name, and launch agents, are marked **Review** and not selected. Folders that also belong to another installed app are excluded.
+  - A running app is asked to quit normally first. If the app itself cannot be removed, all leftovers are kept. Launch agents are unloaded from launchd before they are moved.
+  - Everything goes to the Trash and can be restored. Apps owned by root (such as App Store apps) are moved to the Trash through Finder, and macOS asks for an administrator password.
+- **History**: records the time, item count and space freed for every disk cleanup, every uninstall and every time apps are quit. It is stored in `~/Library/Application Support/SJStats/cleanup-history.json`, up to 100 entries.
   - Items moved to the Trash can be restored. The space is only freed once the Trash is emptied.
 
 **Settings**
@@ -251,6 +257,7 @@ With both turned off, SJStats makes no network requests at all.
   - The commands are fixed: `/usr/sbin/purge` and `/usr/bin/tmutil deletelocalsnapshots <date>`, and every date argument is validated.
   - Listing snapshots runs `/usr/bin/tmutil listlocalsnapshots /` and needs no password.
 - Emptying the Trash needs the Automation permission to control Finder. The app carries the `com.apple.security.automation.apple-events` entitlement for this.
+- **Uninstall** reads `/Applications`, `~/Applications` and fixed subfolders of `~/Library`, and moves the selected items to the Trash only after you confirm. To avoid the "access data from other apps" prompt, sandbox containers are not measured. Unloading launch agents runs `/bin/launchctl bootout gui/<uid> <plist>`.
 - No Full Disk Access is needed, and no privileged helper is installed.
 
 ## Project structure
@@ -272,6 +279,7 @@ sjstats/
 │   │   ├── Sensors/           SMC, HID temperature, GPU, battery
 │   │   ├── Alerts/            Alert rules
 │   │   ├── Cleanup/           Cleanup rules, read-only scan, cleanup plan and checked execution
+│   │   ├── Uninstall/         Installed app scan, leftover lookup, uninstall execution
 │   │   ├── Preferences/       Preferences model
 │   │   ├── Localization/      Runtime localization (Chinese source text as keys, English table)
 │   │   └── Support/           Formatting, sysctl, command execution and other helpers

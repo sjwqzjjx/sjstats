@@ -6,19 +6,20 @@ public struct CleanupHistoryEntry: Sendable, Equatable, Codable, Identifiable {
     public enum Kind: String, Sendable, Codable {
         case disk
         case memory
+        case uninstall
     }
 
     public let id: UUID
     public let date: Date
     public let kind: Kind
-    /// 磁盘：成功清理的项目数；内存：请求退出的应用数。
+    /// 磁盘：成功清理的项目数；内存：请求退出的应用数；卸载：移走的项目数（含应用本身）。
     public let itemCount: Int
     /// 磁盘：清理掉的大小；内存：已用内存的减少量。
     public let freedBytes: UInt64
     /// 其中直接删除（未进废纸篓）的大小。
     public let deletedBytes: UInt64
     public let problemCount: Int
-    /// 退出的应用名称（仅内存）。
+    /// 退出或卸载的应用名称（内存、卸载）。
     public let apps: [String]
 
     public init(report: CleanupReport, date: Date = Date()) {
@@ -30,6 +31,17 @@ public struct CleanupHistoryEntry: Sendable, Equatable, Codable, Identifiable {
         deletedBytes = report.deletedBytes
         problemCount = report.problems.count
         apps = []
+    }
+
+    public init(uninstall report: UninstallReport, date: Date = Date()) {
+        id = UUID()
+        self.date = date
+        kind = .uninstall
+        itemCount = (report.appRemoved ? 1 : 0) + report.leftovers.removedCount
+        freedBytes = report.removedBytes
+        deletedBytes = 0
+        problemCount = (report.appRemoved ? 0 : 1) + report.leftovers.problems.count
+        apps = [report.app.name]
     }
 
     public init(quitApps: [String], freedBytes: UInt64, problemCount: Int = 0, date: Date = Date()) {
@@ -61,8 +73,8 @@ public struct CleanupHistory: Sendable, Equatable, Codable {
 
     public var totalFreedBytes: UInt64 { entries.reduce(0) { $0 + $1.freedBytes } }
 
-    /// 只统计磁盘清理的释放量（内存减少量口径不同，不混在一起）。
-    public var diskFreedBytes: UInt64 { entries.filter { $0.kind == .disk }.reduce(0) { $0 + $1.freedBytes } }
+    /// 只统计磁盘清理与卸载的释放量（内存减少量口径不同，不混在一起）。
+    public var diskFreedBytes: UInt64 { entries.filter { $0.kind != .memory }.reduce(0) { $0 + $1.freedBytes } }
 }
 
 /// 清理历史的本地文件存储（JSON）。

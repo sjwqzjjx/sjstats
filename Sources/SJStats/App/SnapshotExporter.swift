@@ -70,6 +70,7 @@ enum SnapshotExporter {
             CleanupView(store: store, session: session), size: NSSize(width: 860, height: 620),
             to: directory.appendingPathComponent("window-cleanup-large-files.png")
         )
+        await exportUninstall(store: store, session: session, to: directory)
         // 高级页默认隐藏；直接渲染页面本身，不改动用户的偏好设置。只读取快照列表，不执行任何管理员命令。
         session.advanced.loadSnapshots()
         for _ in 0..<20 where session.advanced.isSnapshotBusy {
@@ -88,6 +89,34 @@ enum SnapshotExporter {
         let lines = session.disk.items.map { "\($0.category.rawValue)\t\($0.size)\t\($0.isRecommended)\t\($0.path)" }
         try? lines.joined(separator: "\n")
             .write(to: directory.appendingPathComponent("cleanup.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// 卸载页：列出应用并选中一个查看残留，不执行卸载。默认选第一个应用，
+    /// 可用 SJSTATS_EXPORT_UNINSTALL_APP 指定 bundle id。残留清单写入 uninstall.txt。
+    private static func exportUninstall(store: MonitorStore, session: CleanupSession, to directory: URL) async {
+        let model = session.uninstall
+        model.reload()
+        for _ in 0..<60 where model.isBusy {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        let wanted = ProcessInfo.processInfo.environment["SJSTATS_EXPORT_UNINSTALL_APP"]
+        if let app = model.apps.first(where: { $0.bundleID == wanted }) ?? model.apps.first {
+            model.select(app)
+            for _ in 0..<120 where model.isBusy {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+        // 等大小统计跑一会儿，列表里的大小不至于全是省略号。
+        try? await Task.sleep(for: .seconds(3))
+        session.page = .uninstall
+        await capture(
+            CleanupView(store: store, session: session), size: NSSize(width: 860, height: 620),
+            to: directory.appendingPathComponent("window-cleanup-uninstall.png")
+        )
+        var lines = model.apps.map { "app\t\($0.bundleID)\t\($0.teamID ?? "-")\t\($0.appGroups.joined(separator: ","))\t\($0.path)" }
+        lines += model.leftovers.map { "leftover\t\($0.kind.rawValue)\t\($0.item.safety == .safe)\t\($0.item.size)\t\($0.item.path)" }
+        try? lines.joined(separator: "\n")
+            .write(to: directory.appendingPathComponent("uninstall.txt"), atomically: true, encoding: .utf8)
     }
 
     /// 截取真实弹出的面板（含系统外框），用于检查背景、圆角与箭头。

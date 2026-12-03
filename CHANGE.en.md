@@ -16,6 +16,17 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.3.0 (build 6) — 2026-12-03
+
+**Why the version changed:** the new **Uninstall** page in the Cleanup window is a new feature, so the minor version goes up.
+
+- Uninstall apps: lists third-party apps in the Applications folders (including `~/Applications`) with their size and last-used date; search them and sort by name, size or last used.
+- Select an app to find what it left in Library: application support files, caches, preferences, sandbox and group containers, saved window state, web data, logs and crash reports, launch agents and application scripts.
+- Items matched exactly by bundle ID are selected by default. Items matched only by name, launch agents, and App Groups whose owner cannot be confirmed are marked **Review** and not selected. Items that belong to another installed app are excluded.
+- A running app is asked to quit normally first. If the app itself cannot be removed, all leftovers are kept. Launch agents are unloaded from launchd before they are moved.
+- Everything goes to the Trash and can be restored. Apps owned by root (such as App Store apps) are moved through Finder, and macOS asks for an administrator password.
+- Cleanup history records uninstalls.
+
 ## 1.2.0 (build 5) — 2026-12-03
 
 **Why the version changed:** automatic updates are a new feature, so the minor version goes up. From this version on, the app is signed with a fixed self-signed certificate. 1.1.0 and earlier therefore need 1.2.0 installed by hand once; every later version can update automatically.
