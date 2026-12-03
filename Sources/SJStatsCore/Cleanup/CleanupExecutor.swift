@@ -42,6 +42,10 @@ public enum CleanupSkipReason: Sendable, Equatable {
     case symlink
     case identityChanged
     case outsideRoot
+    /// 应用仍在运行（卸载）。
+    case running
+    /// 应用本身没有移除，残留保留不动（卸载）。
+    case appKept
 
     public var title: String {
         switch self {
@@ -49,6 +53,8 @@ public enum CleanupSkipReason: Sendable, Equatable {
         case .symlink: L("已变成符号链接")
         case .identityChanged: L("扫描后已被替换")
         case .outsideRoot: L("路径超出允许范围")
+        case .running: L("应用仍在运行")
+        case .appKept: L("应用未移除，残留保留")
         }
     }
 }

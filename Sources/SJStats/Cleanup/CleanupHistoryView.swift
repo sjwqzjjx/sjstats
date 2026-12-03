@@ -58,8 +58,8 @@ private struct HistoryRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            GlyphImage(glyph: entry.kind == .disk ? .disk : .memory, size: 18)
-                .foregroundStyle(entry.kind == .disk ? Theme.disk : Theme.memoryApp)
+            GlyphImage(glyph: glyph, size: 18)
+                .foregroundStyle(entry.kind == .memory ? Theme.memoryApp : Theme.disk)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 12))
                 Text(detail).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
@@ -71,21 +71,31 @@ private struct HistoryRow: View {
         .padding(.vertical, 3)
     }
 
+    private var glyph: Glyph {
+        switch entry.kind {
+        case .disk: .disk
+        case .memory: .memory
+        case .uninstall: .application
+        }
+    }
+
     /// 磁盘用十进制（与系统设置一致），内存用二进制（与活动监视器一致）。
     private var freed: String {
         guard entry.freedBytes > 0 else { return "—" }
-        return entry.kind == .disk ? Format.decimalBytes(entry.freedBytes) : L("内存 -%@", Format.bytes(entry.freedBytes))
+        return entry.kind != .memory ? Format.decimalBytes(entry.freedBytes) : L("内存 -%@", Format.bytes(entry.freedBytes))
     }
 
     private var title: String {
         switch entry.kind {
         case .disk: L("磁盘清理 %@ 项", String(entry.itemCount))
         case .memory: L("退出 %@ 个应用", String(entry.itemCount))
+        case .uninstall: L("卸载 %@", entry.apps.first ?? "")
         }
     }
 
     private var detail: String {
         var parts = [entry.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Localizer.locale))]
+        if entry.kind == .uninstall { parts.append(L("移走 %@ 项", String(entry.itemCount))) }
         if entry.kind == .memory, !entry.apps.isEmpty { parts.append(entry.apps.joined(separator: L("、"))) }
         if entry.deletedBytes > 0 { parts.append(L("直接删除 %@", Format.decimalBytes(entry.deletedBytes))) }
         if entry.problemCount > 0 { parts.append(L("%@ 项未处理", String(entry.problemCount))) }

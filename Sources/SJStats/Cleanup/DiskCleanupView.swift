@@ -181,6 +181,8 @@ private struct CategoryHeader: View {
 struct CleanupItemRow: View {
     let item: CleanupItem
     let isSelected: Bool
+    /// 代替大小显示的文字（例如没有统计大小时显示“—”）。
+    var sizeText: String?
     let onToggle: () -> Void
 
     var body: some View {
@@ -206,8 +208,9 @@ struct CleanupItemRow: View {
             if item.safety == .review {
                 CleanupBadge(text: item.safety.title, color: .yellow)
             }
-            Text(Format.decimalBytes(item.size))
+            Text(sizeText ?? Format.decimalBytes(item.size))
                 .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(sizeText == nil ? .primary : .secondary)
                 .frame(width: 76, alignment: .trailing)
         }
         .padding(.vertical, 2)

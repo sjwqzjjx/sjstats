@@ -10,6 +10,8 @@ public enum CleanupCategory: String, Sendable, CaseIterable, Identifiable {
     case installers
     /// 大文件查找的结果，不来自白名单规则扫描。
     case largeFiles
+    /// 卸载应用时找到的残留文件，不来自白名单规则扫描。
+    case appLeftovers
 
     public var id: String { rawValue }
 
@@ -22,6 +24,7 @@ public enum CleanupCategory: String, Sendable, CaseIterable, Identifiable {
         case .developerModules: L("依赖模块")
         case .installers: L("下载的安装包")
         case .largeFiles: L("大文件")
+        case .appLeftovers: L("应用残留")
         }
     }
 
@@ -34,6 +37,7 @@ public enum CleanupCategory: String, Sendable, CaseIterable, Identifiable {
         case .developerModules: L("项目依赖的模块，删除后构建时要重新下载")
         case .installers: L("“下载”文件夹中较早的 dmg、pkg、zip 等安装包，请确认已不再需要")
         case .largeFiles: L("个人文件夹中的大文件，请逐个确认后再移到废纸篓")
+        case .appLeftovers: L("卸载应用时一并移除的偏好设置、缓存与支持文件")
         }
     }
 }
@@ -70,6 +74,7 @@ public enum CleanupRuleID: String, Sendable, CaseIterable {
     case goModules
     case downloadedInstallers
     case largeFile
+    case appLeftover
 }
 
 /// 一条白名单规则：只有规则覆盖的位置才会被扫描和清理。
@@ -110,6 +115,7 @@ public struct CleanupRule: Sendable, Equatable, Identifiable {
         case .goModules: L("Go 模块缓存")
         case .downloadedInstallers: L("下载的安装包")
         case .largeFile: L("大文件")
+        case .appLeftover: L("应用残留")
         }
     }
 

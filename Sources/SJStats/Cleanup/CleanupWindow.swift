@@ -3,7 +3,7 @@ import SJStatsCore
 import SwiftUI
 
 enum CleanupPage: String, CaseIterable, Identifiable {
-    case memory, disk, largeFiles, advanced, history
+    case memory, disk, largeFiles, uninstall, advanced, history
 
     /// 侧边栏显示的页面：“高级”页只在设置中开启后出现。
     static func visible(showAdvanced: Bool) -> [CleanupPage] {
@@ -17,6 +17,7 @@ enum CleanupPage: String, CaseIterable, Identifiable {
         case .memory: L("内存")
         case .disk: L("磁盘")
         case .largeFiles: L("大文件")
+        case .uninstall: L("卸载")
         case .advanced: L("高级")
         case .history: L("历史")
         }
@@ -27,6 +28,7 @@ enum CleanupPage: String, CaseIterable, Identifiable {
         case .memory: .memory
         case .disk: .disk
         case .largeFiles: .search
+        case .uninstall: .application
         case .advanced: .system
         case .history: .uptime
         }
@@ -41,6 +43,7 @@ final class CleanupSession {
     let memory: MemoryCleanupModel
     let disk: DiskCleanupModel
     let largeFiles: LargeFileModel
+    let uninstall: UninstallModel
     let advanced: AdvancedCleanupModel
     let history: CleanupHistoryModel
 
@@ -51,12 +54,14 @@ final class CleanupSession {
         memory = MemoryCleanupModel(store: store, history: history)
         disk = DiskCleanupModel(settings: store.settings, history: history)
         largeFiles = LargeFileModel(settings: store.settings, history: history)
+        uninstall = UninstallModel(history: history)
         advanced = AdvancedCleanupModel(store: store)
     }
 
     func cancel() {
         disk.cancel()
         largeFiles.cancel()
+        uninstall.cancel()
     }
 }
 
@@ -83,6 +88,7 @@ struct CleanupView: View {
             case .memory: MemoryCleanupView(model: session.memory)
             case .disk: DiskCleanupView(model: session.disk)
             case .largeFiles: LargeFileView(model: session.largeFiles)
+            case .uninstall: UninstallView(model: session.uninstall)
             // 关闭“显示高级操作”后停留在此页时回到内存页。
             case .advanced:
                 if showAdvanced { AdvancedCleanupView(model: session.advanced) } else { MemoryCleanupView(model: session.memory) }
