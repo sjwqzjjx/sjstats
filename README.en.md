@@ -127,7 +127,7 @@ Declining does not affect anything else.
 
 **Menu bar**
 
-- CPU and GPU (usage and temperature in one cell each), memory, SSD, fan speed, and upload/download speed.
+- CPU and GPU (usage and temperature in one cell each), memory, SSD, fan speed, battery level (Macs with a battery only), and upload/download speed.
 - Each item can be turned on or off in Settings.
 - Rendered as template images, so it adapts to light and dark menu bars and highlights when clicked.
 
@@ -148,6 +148,10 @@ Declining does not affect anything else.
   - Connected interfaces: name, live upload and download speed, link speed (the transmit rate for Wi-Fi), and type or band.
   - Connection path: local IP → router → public IP.
   - Live speed per app, plus a link to the Network Monitor window.
+- **Battery** (shown only on Macs with a built-in battery)
+  - Charge level, charging state, estimated time to full or remaining, and the power adapter.
+  - Health (max capacity / design capacity, with **Service Recommended** below 80%), cycle count and max capacity.
+  - Temperature, voltage, current and power; refreshed every 5 seconds only while this tab is open.
 
 **Network Monitor window**
 
