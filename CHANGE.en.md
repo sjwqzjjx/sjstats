@@ -1,0 +1,96 @@
+# Version History
+
+[简体中文](CHANGE.md) · **English**
+
+Every time the version number changes, record here **why it changed** and what the version contains. The newest version is at the top.
+
+Versioning rules:
+
+- `CFBundleShortVersionString` (the displayed version, such as `1.0.1`): major.minor.patch.
+  - Patch: fixes, display adjustments and other changes that do not change what the app can do.
+  - Minor: new features.
+  - Major: large incompatible changes, such as a settings format change that needs a migration that cannot be done automatically.
+- `CFBundleVersion` (the build number, such as `2`): increase it by 1 for every public build. It only ever goes up.
+
+Both values are set in `Resources/Info.plist`. After changing them, add an entry to [CHANGE.md](CHANGE.md) and to this file, then package the app following the README.
+
+---
+
+## 1.2.0 (build 5) — 2026-12-03
+
+**Why the version changed:** automatic updates are a new feature, so the minor version goes up. From this version on, the app is signed with a fixed self-signed certificate. 1.1.0 and earlier therefore need 1.2.0 installed by hand once; every later version can update automatically.
+
+- Automatic updates (Sparkle 2): checks at most once a day and reads the update feed from the GitHub release. An update is installed only after its EdDSA signature is verified.
+- When an update is found in the background, no window pops up. Instead, the bottom of the panel shows an **Update** button and a notification is posted; click either to see what's new and install.
+- New **Updates** section in Settings: automatically check for updates, automatically download and install, last check time, and Check Now.
+- Signing now uses the fixed self-signed certificate "SJStats Signing", so system permissions (the Downloads folder, control of Finder) no longer reset after an update.
+- New release script `scripts/release.sh` and end-to-end update test `scripts/test-update.sh`.
+
+## 1.1.0 (build 4) — 2026-12-02
+
+**Why the version changed:** the new Cleanup window (memory optimization, disk cleanup, large files, advanced actions, cleanup history) is a new feature, so the minor version goes up.
+
+- Memory: gives a verdict based on memory pressure and swap usage, and lists the apps using the most memory. Selected apps are quit normally, and the change in memory use is shown. There is no "free up memory" button.
+- Disk: scans allow-listed locations and moves the selected items to the Trash, checking each item again before it is moved. The locations are:
+  - app caches;
+  - old logs;
+  - package manager and developer tool caches;
+  - old installers in Downloads.
+
+  The Trash can be emptied from here, which needs the Automation permission.
+- Large Files: finds large files in your home folder; you confirm each one before it is moved to the Trash.
+- Advanced (hidden by default): purge the file cache and delete Time Machine local snapshots. Both need an administrator password.
+- History: records the result of every cleanup and every time apps are quit.
+- New **Cleanup** section in Settings:
+  - how long logs and installers are kept;
+  - deleting safe items directly;
+  - showing advanced actions;
+  - items you chose not to show.
+- Clicking a memory pressure or disk almost full alert opens the matching page of the Cleanup window.
+- The app's signature now includes the `com.apple.security.automation.apple-events` entitlement, used to empty the Trash.
+
+## 1.0.2 (build 3) — 2026-12-02
+
+**Why the version changed:** the Network panel gained an interface overview and the public IP. Under the rules above a new feature usually raises the minor version, but the maintainer chose to raise only the patch version, making it 1.0.2.
+
+- New interface cards at the top of the Network panel. Each shows a connected interface's:
+  - name;
+  - live upload and download speed;
+  - link speed (the transmit rate for Wi-Fi);
+  - type or band.
+- New connection path: local IP → router → public IP.
+- The public IP is looked up from `https://api.ipify.org` at most once every 5 minutes while the panel is open. It can be turned off in **Settings › General › Show public IP**. At the time, this was the app's only network request.
+- The subtitle of each app row in the Network panel is limited to one line and no longer wraps.
+
+## 1.0.1 (build 2) — 2026-12-02
+
+**Why the version changed:** fixed the units used for disk capacity and added the version number to the panel. These are display fixes with no new features, so only the patch version goes up.
+
+- Disk capacity now uses decimal units (1 GB = 1000³ bytes), matching **System Settings › Storage** and Finder. Before, it used binary units, so the same disk showed as 926 GB instead of the system's 994.61 GB.
+  - Now decimal: total and used space on the Disk card, and the free space in the low disk space alert.
+  - Still binary: memory, network speed and disk read/write speed, matching Activity Monitor.
+- The bottom-left corner of the panel shows the version number, for example `SJStats 1.0.1 (2)`.
+
+## 1.0.0 (build 1) — 2026-12-02
+
+**Why the version changed:** the first dmg installer distributed publicly. Development milestones M1–M4 were all complete, and the LAN and Topology pages of the Network Monitor window were finished. The feature set met the bar for a first release, so the version went from the development version 0.1.0 to 1.0.0.
+
+- Menu bar: CPU, GPU (usage and temperature in one cell), memory, SSD, fan speed, upload/download speed; each item can be turned on or off in Settings.
+- Panel:
+  - Overview: CPU, top usage, memory, network, disk, sensors.
+  - Processes: grouped by app, with sorting and quitting processes.
+  - Network: live speed per app.
+- Network Monitor window: Apps, Connections, Ports (can quit processes), LAN (device list and scan), Topology.
+- Sensors: CPU temperature, GPU usage and temperature, system power, fan speed, battery.
+- Settings: language (Chinese / English), theme (system / light / dark), menu bar items, refresh interval, launch at login, alert thresholds.
+- Alerts: high CPU, memory pressure, high temperature and disk almost full, delivered as system notifications.
+- Windows close with ⌘W and minimize with ⌘M.
+
+## 0.1.0 — development version
+
+**Note:** the initial version number when the project was created. It was used only for local development and never distributed. The milestones completed during this time:
+
+- M1: the menu bar item and the Overview panel (CPU, memory, disk, network).
+- M2: the Processes page and Top usage.
+- M3: per-app network traffic and the Network Monitor window (Apps, Connections, Ports).
+- M4: sensors, settings, launch at login, alerts, and localization and themes.
