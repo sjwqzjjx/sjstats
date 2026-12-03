@@ -112,6 +112,17 @@ Declining does not affect anything else.
   - Caches of apps that are running are tagged **Running** and are not selected by default.
   - The bottom bar shows how many items are selected and their total size.
 
+<p align="center">
+  <img src="docs/images/en/cleanup-uninstall.png" alt="Cleanup window: Uninstall" width="640">
+</p>
+
+**Uninstall**
+
+- The left side lists installed third-party apps with their size and last-used date; you can search and sort them.
+- The right side shows the selected app and the leftovers it has in Library, grouped by category.
+  - Items matched by bundle ID are selected by default; items matched only by name are marked **Review** and not selected.
+  - After you confirm, they are moved to the Trash together with the app and can be restored. (In the screenshot, the hardware identifier in a preferences file name is blurred.)
+
 ## Features
 
 **Menu bar**
