@@ -59,31 +59,79 @@ public enum NetworkRetention {
 
 /// 单个进程本轮的流量与连接数。
 public struct PidTraffic: Sendable, Equatable {
-    /// 不含回环。
+    /// 不含回环与代理内部转发。
     public let delta: ByteCounters
     /// 连接数量（不含监听与未绑定的套接字）。
     public let connections: Int
+    /// 有经虚拟网卡（代理 TUN、VPN）的连接。
+    public let usesTunnel: Bool
+    /// 在虚拟网卡上转发其他应用的连接（即代理或 VPN 本身）。
+    public let relaysTunnel: Bool
 
-    public init(delta: ByteCounters, connections: Int) {
+    public init(delta: ByteCounters, connections: Int, usesTunnel: Bool = false, relaysTunnel: Bool = false) {
         self.delta = delta
         self.connections = connections
+        self.usesTunnel = usesTunnel
+        self.relaysTunnel = relaysTunnel
     }
 }
 
 public enum TrafficAggregator {
-    public static func perPid(records: [SocketRecord], deltas: [UInt64: ByteCounters]) -> [Int32: PidTraffic] {
+    /// 回环与代理内部转发（`.relay`）不计流量：它们和发起连接的应用是同一份数据。
+    public static func perPid(
+        records: [SocketRecord],
+        deltas: [UInt64: ByteCounters],
+        routes: [UInt64: SocketRoute] = [:]
+    ) -> [Int32: PidTraffic] {
         var result: [Int32: PidTraffic] = [:]
         for record in records {
             let existing = result[record.pid] ?? PidTraffic(delta: .zero, connections: 0)
-            let delta = record.isLoopback ? .zero : (deltas[record.id] ?? .zero)
+            let route = routes[record.id] ?? .direct
+            let isInternal = record.isLoopback || route == .relay
+            let delta = isInternal ? .zero : (deltas[record.id] ?? .zero)
             result[record.pid] = PidTraffic(
                 delta: ByteCounters(
                     received: existing.delta.received + delta.received,
                     sent: existing.delta.sent + delta.sent
                 ),
-                connections: existing.connections + (record.isConnection ? 1 : 0)
+                connections: existing.connections + (record.isConnection && route != .relay ? 1 : 0),
+                usesTunnel: existing.usesTunnel || (route == .tunnel && record.isConnection),
+                relaysTunnel: existing.relaysTunnel || route == .relay
             )
         }
         return result
+    }
+}
+
+/// 套接字表“接收字节”的校准。
+///
+/// 实测部分 macOS 版本（如 27.x）套接字表里的接收字节恰为实际的 2 倍（TCP、UDP 都是），
+/// 发送字节正常；网卡计数与 nettop 不受影响。为了对任何版本都给出正确结果，
+/// 用本机回环连接自校：两端都在套接字表里，一端的接收应等于另一端的发送。
+public enum ReceiveCounterCalibration {
+    /// 回环两端累计发送至少这么多字节才据此判断，避免样本太少误判。
+    static let minimumBytes: UInt64 = 256 * 1024
+
+    /// 返回接收计数相对实际的倍数（1 或 2）；回环样本不足时返回 nil。
+    public static func factor(records: [SocketRecord]) -> UInt64? {
+        struct Key: Hashable {
+            let transport: TransportProtocol
+            let local: Endpoint
+            let remote: Endpoint
+        }
+        var byKey: [Key: SocketRecord] = [:]
+        for record in records where record.isLoopback {
+            guard let remote = record.remote, record.local.port != nil, remote.port != nil else { continue }
+            byKey[Key(transport: record.transport, local: record.local, remote: remote)] = record
+        }
+        var received: UInt64 = 0
+        var sent: UInt64 = 0
+        for (key, record) in byKey {
+            guard let peer = byKey[Key(transport: key.transport, local: key.remote, remote: key.local)] else { continue }
+            received &+= record.rxBytes
+            sent &+= peer.txBytes
+        }
+        guard sent >= minimumBytes else { return nil }
+        return Double(received) / Double(sent) >= 1.5 ? 2 : 1
     }
 }

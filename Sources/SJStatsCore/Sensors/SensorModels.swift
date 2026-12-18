@@ -37,6 +37,21 @@ public struct BatteryReading: Sendable, Equatable {
 }
 
 /// 一次传感器读数。任一项读不到时为 nil（或空数组）。
+/// 需要读取哪些传感器。读取 SMC、HID、IOKit 有一定开销，只读界面或告警用得到的项。
+public struct SensorDemand: OptionSet, Sendable, Hashable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    /// CPU 温度与最高温度（HID）。
+    public static let temperatures = SensorDemand(rawValue: 1 << 0)
+    public static let gpuUsage = SensorDemand(rawValue: 1 << 1)
+    public static let gpuTemperature = SensorDemand(rawValue: 1 << 2)
+    public static let power = SensorDemand(rawValue: 1 << 3)
+    public static let fans = SensorDemand(rawValue: 1 << 4)
+    public static let battery = SensorDemand(rawValue: 1 << 5)
+    public static let all: SensorDemand = [.temperatures, .gpuUsage, .gpuTemperature, .power, .fans, .battery]
+}
+
 public struct SensorReadings: Sendable, Equatable {
     /// 摄氏度
     public let cpuTemperature: Double?

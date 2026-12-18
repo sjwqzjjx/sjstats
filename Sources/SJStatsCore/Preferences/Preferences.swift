@@ -109,3 +109,21 @@ public enum AppAppearance: String, Sendable, Equatable, Codable, CaseIterable, I
 
     public var id: String { rawValue }
 }
+
+public extension SensorDemand {
+    /// 菜单栏各项需要的传感器。
+    static func forMenuBar(_ items: [MenuBarItem]) -> SensorDemand {
+        var demand: SensorDemand = []
+        for item in items {
+            switch item {
+            case .cpuTemperature: demand.insert(.temperatures)
+            case .gpu: demand.insert(.gpuUsage)
+            case .gpuTemperature: demand.insert(.gpuTemperature)
+            case .fan: demand.insert(.fans)
+            case .battery: demand.insert(.battery)
+            case .cpu, .memory, .disk, .network: break
+            }
+        }
+        return demand
+    }
+}

@@ -17,6 +17,9 @@ public actor NetworkActivityMonitor {
     private var previous: SocketDeltaCalculator.Baseline?
     private var previousTime: Date?
     private var lastSnapshot: NetworkActivitySnapshot?
+    private var lastIncludedConnections = false
+    /// 套接字表接收字节的倍数，由回环连接自校；样本不足时沿用上一次结果。
+    private var receiveFactor: UInt64 = 1
     private var lastSeen: [String: Date] = [:]
     private var sessions: [String: ByteCounters] = [:]
     private var histories: [String: RingBuffer<TrafficPoint>] = [:]
@@ -25,12 +28,17 @@ public actor NetworkActivityMonitor {
 
     public init() {}
 
-    public func sample(runningApps: [RunningAppInfo]) -> NetworkActivitySnapshot {
+    /// - Parameter includeConnections: 是否生成逐个套接字的连接明细。没有界面查看时只需按应用累计，
+    ///   跳过明细以降低后台开销。
+    public func sample(runningApps: [RunningAppInfo], includeConnections: Bool = true) -> NetworkActivitySnapshot {
         let now = Date()
-        if let lastSnapshot, let previousTime, now.timeIntervalSince(previousTime) < Self.minimumInterval {
+        if let lastSnapshot, let previousTime, now.timeIntervalSince(previousTime) < Self.minimumInterval,
+           lastIncludedConnections || !includeConnections {
             return lastSnapshot
         }
-        let records = Self.readSockets()
+        let raw = Self.readSockets()
+        receiveFactor = ReceiveCounterCalibration.factor(records: raw) ?? receiveFactor
+        let records = raw.map { $0.dividingReceived(by: receiveFactor) }
         let deltas = SocketDeltaCalculator.deltas(
             previous: previous?.counters, seen: previous?.seen ?? [], current: records
         )
@@ -38,10 +46,19 @@ public actor NetworkActivityMonitor {
         previous = SocketDeltaCalculator.baseline(for: records)
         previousTime = now
 
+        let classifier = TunnelClassifier(interfaces: VirtualInterfaceReader.read(), records: records)
+        var routes: [UInt64: SocketRoute] = [:]
+        if classifier.hasVirtualInterfaces {
+            for record in records {
+                let route = classifier.route(of: record)
+                if route != .direct { routes[record.id] = route }
+            }
+        }
+
         let groupByPid = groups(for: records, runningApps: runningApps)
-        let perPid = TrafficAggregator.perPid(records: records, deltas: deltas)
+        let perPid = TrafficAggregator.perPid(records: records, deltas: deltas, routes: routes)
         let apps = updateApps(perPid: perPid, groupByPid: groupByPid, interval: interval, now: now)
-        let connections = records.map { record in
+        let connections: [ConnectionInfo] = includeConnections ? records.map { record in
             let delta = deltas[record.id] ?? .zero
             return ConnectionInfo(
                 record: record,
@@ -50,11 +67,13 @@ public actor NetworkActivityMonitor {
                     download: RateCalculator.perSecond(delta.received, interval: interval),
                     upload: RateCalculator.perSecond(delta.sent, interval: interval)
                 ),
-                process: groupByPid[record.pid]?.processes.first { $0.pid == record.pid }
+                process: groupByPid[record.pid]?.processes.first { $0.pid == record.pid },
+                route: routes[record.id] ?? .direct
             )
-        }
+        } : []
         let snapshot = NetworkActivitySnapshot(timestamp: now, apps: apps, connections: connections)
         lastSnapshot = snapshot
+        lastIncludedConnections = includeConnections
         return snapshot
     }
 
@@ -68,6 +87,8 @@ public actor NetworkActivityMonitor {
         var deltaByApp: [String: ByteCounters] = [:]
         var connectionsByApp: [String: Int] = [:]
         var pidsByApp: [String: [Int32]] = [:]
+        var tunnelApps: Set<String> = []
+        var relayApps: Set<String> = []
         for (pid, traffic) in perPid {
             guard let group = groupByPid[pid] else { continue }
             identities[group.id] = AppIdentity(group: group)
@@ -79,6 +100,8 @@ public actor NetworkActivityMonitor {
             )
             connectionsByApp[group.id, default: 0] += traffic.connections
             pidsByApp[group.id, default: []].append(pid)
+            if traffic.usesTunnel { tunnelApps.insert(group.id) }
+            if traffic.relaysTunnel { relayApps.insert(group.id) }
         }
 
         for id in NetworkRetention.expired(lastSeen: lastSeen, now: now, ttl: Self.retention) {
@@ -107,7 +130,9 @@ public actor NetworkActivityMonitor {
                 current: point,
                 session: updated,
                 connections: connectionsByApp[id] ?? 0,
-                history: history.elements
+                history: history.elements,
+                usesTunnel: tunnelApps.contains(id),
+                relaysTunnel: relayApps.contains(id)
             )
         }
         return apps.sorted(by: Self.appOrder)

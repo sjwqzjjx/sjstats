@@ -59,6 +59,7 @@ private struct AppListRow: View {
                 HStack(spacing: 4) {
                     Text(app.identity.name).lineLimit(1)
                     if app.identity.category == .system { SystemBadge() }
+                    TunnelBadge(app: app)
                 }
                 .font(.system(size: 12))
                 Text("↓\(Format.compactRate(app.current.download))  ↑\(Format.compactRate(app.current.upload))")
@@ -71,6 +72,30 @@ private struct AppListRow: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// 经代理 / VPN 的应用与代理 / VPN 本身的标记：两者的流量有重叠，合计会多于网卡总量。
+struct TunnelBadge: View {
+    let app: AppTraffic
+
+    var body: some View {
+        if app.relaysTunnel {
+            badge(L("代理出口"), help: L("代理或 VPN 进程：经它转发的其他应用流量也计入这里"))
+        } else if app.usesTunnel {
+            badge(L("经代理"), help: L("经代理或 VPN 转发，这部分流量也计入代理 / VPN 进程"))
+        }
+    }
+
+    private func badge(_ title: String, help: String) -> some View {
+        Text(title)
+            .font(.system(size: 9, weight: .medium))
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 3).fill(Color.accentColor.opacity(0.12)))
+            .foregroundStyle(Color.accentColor)
+            .help(help)
+            .fixedSize()
     }
 }
 

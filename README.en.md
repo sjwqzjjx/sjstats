@@ -83,6 +83,7 @@ Declining does not affect anything else.
 - At the top is a card for each connected interface: its name, live upload and download speed, link speed, and type.
 - Below that is the connection path: local IP → router → public IP. The IPs are blurred in the screenshot.
 - The list shows live download and upload speed per app, plus its connection count and traffic this session (loopback traffic is excluded).
+- When a proxy in TUN mode or a VPN is on, apps routed through it are tagged "Via proxy" and the proxy or VPN process is tagged "Proxy". The same traffic is counted in both places, so the list adds up to more than the interface total; the menu bar and the interface card show the interface total.
 - **Network Monitor** in the top-right corner opens the window shown below.
 
 <p>
@@ -156,7 +157,7 @@ Declining does not affect anything else.
 **Network Monitor window**
 
 - **Apps**: each app's speed and traffic this session, a chart of the last 60 samples, and a list of destinations.
-- **Connections**: every active connection. You can search, filter by protocol, show or hide loopback traffic, and sort by any column.
+- **Connections**: every active connection. You can search, filter by protocol, show or hide on-device connections (loopback and proxy-internal forwarding), and sort by any column.
 - **Ports**: every listening port. Processes owned by the current user can be quit from here.
 - **LAN**: details of this Mac's network, and the devices currently online (IP, MAC, hostname, and a tag for randomized MAC addresses). Also shows traffic between this Mac and each device. You can scan the subnet on demand.
 - **Topology**: apps → this Mac → destinations (gateway, LAN devices, internet hosts). Line thickness shows traffic volume.

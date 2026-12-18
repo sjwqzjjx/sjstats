@@ -221,6 +221,14 @@ public struct SystemSnapshot: Sendable, Equatable {
         self.sensors = sensors
     }
 
+    /// 换上新的传感器读数，其余不变。
+    public func replacingSensors(_ sensors: SensorReadings) -> SystemSnapshot {
+        SystemSnapshot(
+            timestamp: timestamp, cpu: cpu, loadAverage: loadAverage, memory: memory,
+            disk: disk, network: network, thermal: thermal, sensors: sensors
+        )
+    }
+
     public static let empty = SystemSnapshot(
         timestamp: .distantPast,
         cpu: nil,

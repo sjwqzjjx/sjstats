@@ -20,8 +20,10 @@ enum SnapshotExporter {
             let content = StatusBarContent(
                 snapshot: store.snapshot, items: MenuBarItem.allCases, battery: demoBattery.map { .some($0) }
             )
-            try write(StatusBarView(content: content).padding(6).background(Color.white), appearance: .aqua,
-                      to: directory.appendingPathComponent("statusbar.png"))
+            if let image = StatusBarRenderer.image(for: content, scale: 2) {
+                try write(Image(nsImage: image).foregroundStyle(.black).padding(6).background(Color.white),
+                          appearance: .aqua, to: directory.appendingPathComponent("statusbar.png"))
+            }
             for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                 for tab in PopoverTab.visible(hasBattery: store.hasBattery) {
                     try write(PopoverRootView(store: store, initialTab: tab).background(.background),
@@ -29,7 +31,10 @@ enum SnapshotExporter {
                               to: directory.appendingPathComponent("\(tab.rawValue)-\(name).png"))
                 }
             }
-            try networkReport(store.networkActivity)
+            let usage = store.snapshot.network
+            try (networkReport(store.networkActivity)
+                + "\ninterface \(Int(usage?.downloadPerSecond ?? 0))/\(Int(usage?.uploadPerSecond ?? 0))"
+                + " session \(usage?.sessionDownloaded ?? 0)/\(usage?.sessionUploaded ?? 0)")
                 .write(to: directory.appendingPathComponent("network.txt"), atomically: true, encoding: .utf8)
         } catch {
             FileHandle.standardError.write(Data("导出失败：\(error)\n".utf8))
@@ -184,12 +189,14 @@ enum SnapshotExporter {
         var lines = ["connections \(snapshot.connections.count) listeners \(snapshot.listeners.count) apps \(snapshot.apps.count)"]
         let duplicates = Dictionary(grouping: snapshot.connections, by: \.id).filter { $0.value.count > 1 }
         lines.append("duplicate ids \(duplicates.count)")
+        let routes = Dictionary(grouping: snapshot.connections, by: { "\($0.route)" }).mapValues(\.count)
+        lines.append("routes " + routes.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: " "))
         for (id, items) in duplicates.prefix(10) {
             let detail = items.map { "\($0.record.processName):\($0.record.pid) \($0.record.local.display) rx \($0.record.rxBytes)" }
             lines.append("dup \(String(id, radix: 16)) " + detail.joined(separator: " | "))
         }
         for app in snapshot.apps.prefix(10) {
-            lines.append("app \(app.identity.name) pids \(app.pids.count) conns \(app.connections) rate \(Int(app.current.download))/\(Int(app.current.upload)) session \(app.session.received)/\(app.session.sent)")
+            lines.append("app \(app.identity.name) pids \(app.pids.count) conns \(app.connections) rate \(Int(app.current.download))/\(Int(app.current.upload)) session \(app.session.received)/\(app.session.sent)\(app.relaysTunnel ? " proxy" : "")\(app.usesTunnel ? " via-tunnel" : "")")
         }
         for item in snapshot.connections.prefix(400) {
             let record = item.record

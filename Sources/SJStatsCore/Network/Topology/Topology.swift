@@ -52,7 +52,7 @@ public enum TopologyBuilder {
         names: [String: String],
         limit: Int
     ) -> TopologyGraph {
-        let connections = activity.activeConnections.filter { !$0.record.isLoopback }
+        let connections = activity.activeConnections.filter { !$0.isInternal }
         var appWeights: [String: UInt64] = [:]
         var hostWeights: [String: UInt64] = [:]
         var hostConnections: [String: Int] = [:]

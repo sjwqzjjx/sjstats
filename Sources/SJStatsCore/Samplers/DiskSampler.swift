@@ -74,6 +74,8 @@ struct DiskSampler {
                 IOObjectRelease(service)
                 service = IOIteratorNext(iterator)
             }
+            // 磁盘映像（dmg 等）的读写最终落在承载它的物理磁盘上，再算一次会重复。
+            guard !isVirtualDevice(driver: service) else { continue }
             guard let property = IORegistryEntryCreateCFProperty(
                 service, "Statistics" as CFString, kCFAllocatorDefault, 0
             )?.takeRetainedValue() as? [String: Any] else { continue }
@@ -81,5 +83,22 @@ struct DiskSampler {
             written += (property["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0
         }
         return ByteCounters(received: read, sent: written)
+    }
+
+    private static func isVirtualDevice(driver: io_object_t) -> Bool {
+        var parent: io_registry_entry_t = 0
+        guard IORegistryEntryGetParentEntry(driver, kIOServicePlane, &parent) == KERN_SUCCESS else { return false }
+        defer { IOObjectRelease(parent) }
+        let characteristics = IORegistryEntryCreateCFProperty(
+            parent, "Protocol Characteristics" as CFString, kCFAllocatorDefault, 0
+        )?.takeRetainedValue() as? [String: Any]
+        return DiskDeviceFilter.isVirtual(protocolCharacteristics: characteristics)
+    }
+}
+
+public enum DiskDeviceFilter {
+    /// 块设备的“Protocol Characteristics”中物理接口为“Virtual Interface”的是磁盘映像等虚拟设备。
+    public static func isVirtual(protocolCharacteristics: [String: Any]?) -> Bool {
+        (protocolCharacteristics?["Physical Interconnect"] as? String) == "Virtual Interface"
     }
 }

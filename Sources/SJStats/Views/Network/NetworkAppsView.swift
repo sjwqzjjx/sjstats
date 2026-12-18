@@ -16,7 +16,7 @@ struct NetworkAppsView: View {
         VStack(spacing: 10) {
             NetworkOverviewSection(store: store)
             HStack {
-                Text(L("按应用（不含本机回环）")).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L("按应用（不含本机内部连接）")).font(.system(size: 11)).foregroundStyle(.secondary)
                 Spacer()
                 Button(action: onOpenMonitor) {
                     GlyphLabel(title: L("网络监控"), glyph: .activity, size: 13)
@@ -79,7 +79,10 @@ private struct NetworkAppRow: View {
         HStack(spacing: 0) {
             ProcessIcon(path: app.identity.iconPath, appPid: app.identity.appPid, size: 24).padding(.trailing, 10)
             VStack(alignment: .leading, spacing: 1) {
-                Text(app.identity.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 4) {
+                    Text(app.identity.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                    TunnelBadge(app: app)
+                }
                 Text(L("%@ 个连接 · 本次 %@", String(app.connections), Format.bytes(app.session.received + app.session.sent)))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)

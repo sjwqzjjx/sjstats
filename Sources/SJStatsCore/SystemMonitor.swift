@@ -12,13 +12,15 @@ public actor SystemMonitor {
     private let sensors = SensorSampler()
     private var lastSensors: SensorReadings?
     private var sensorsReadAt: Date?
+    private var sensorsDemand: SensorDemand = []
 
     /// 传感器读数变化慢且读取较重（SMC、HID），按此间隔刷新。
     static let sensorInterval: TimeInterval = 2
 
     public init() {}
 
-    public func sample() -> SystemSnapshot {
+    /// - Parameter sensorDemand: 需要读取的传感器；未列出的项为 nil 或空。
+    public func sample(sensorDemand: SensorDemand = .all) -> SystemSnapshot {
         let now = Date()
         let snapshot = SystemSnapshot(
             timestamp: now,
@@ -28,19 +30,26 @@ public actor SystemMonitor {
             disk: disk.sample(now: now),
             network: network.sample(now: now),
             thermal: ThermalLevel(ProcessInfo.processInfo.thermalState),
-            sensors: sensorReadings(now: now)
+            sensors: sensorReadings(now: now, demand: sensorDemand)
         )
         logFailures(in: snapshot)
         return snapshot
     }
 
-    private func sensorReadings(now: Date) -> SensorReadings {
-        if let lastSensors, let sensorsReadAt, now.timeIntervalSince(sensorsReadAt) < Self.sensorInterval {
+    /// 立即按新的需求读取传感器（如面板刚打开，需要的项变多），不必等下一轮采样。
+    public func refreshSensors(demand: SensorDemand) -> SensorReadings {
+        sensorReadings(now: Date(), demand: demand, force: true)
+    }
+
+    private func sensorReadings(now: Date, demand: SensorDemand, force: Bool = false) -> SensorReadings {
+        if !force, let lastSensors, let sensorsReadAt, sensorsDemand.isSuperset(of: demand),
+           now.timeIntervalSince(sensorsReadAt) < Self.sensorInterval {
             return lastSensors
         }
-        let fresh = sensors.sample()
+        let fresh = sensors.sample(demand: demand)
         lastSensors = fresh
         sensorsReadAt = now
+        sensorsDemand = demand
         return fresh
     }
 
