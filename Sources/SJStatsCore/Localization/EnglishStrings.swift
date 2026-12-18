@@ -185,8 +185,11 @@ enum EnglishStrings {
         "查询中…": "Looking up…",
         "已关闭": "Off",
         "显示公网 IP": "Show public IP",
-        "网络面板会向 api.ipify.org 查询本机的公网 IP，面板打开时最多每 5 分钟一次。关闭后不会发出任何外部请求。":
-            "The Network tab asks api.ipify.org for this Mac’s public IP, at most every 5 minutes while the panel is open. When off, no external requests are made.",
+        "真实出口": "Real exit",
+        "系统代理": "System proxy",
+        "绕过代理直连查询": "Looked up directly, bypassing the proxy",
+        "网络面板会向 api.ipify.org 查询本机的公网 IP，并向 api.ip.sb 查询它的大致位置；检测到代理（TUN、VPN 或系统代理）时，还会绕过代理经物理网卡查询真实出口，域名通过阿里公共 DNS（223.5.5.5）的 HTTPS 接口解析。面板打开时最多每 5 分钟一次，代理开关变化时立即刷新。关闭后不会发出任何外部请求。":
+            "The Network tab asks api.ipify.org for this Mac’s public IP and api.ip.sb for its approximate location. When a proxy (TUN, VPN or system proxy) is detected, it also looks up the real exit address over the physical interface, bypassing the proxy; that hostname is resolved through AliDNS (223.5.5.5) DNS-over-HTTPS. At most every 5 minutes while the panel is open, and right away when the proxy is switched on or off. When off, no external requests are made.",
 
         // 菜单栏选项
         "CPU 使用率": "CPU usage",

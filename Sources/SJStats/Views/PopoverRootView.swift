@@ -161,7 +161,7 @@ private struct FooterView: View {
         HStack(spacing: 10) {
             Text(versionText)
                 .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .textSelection(.enabled)
             if let version = UpdateController.shared.pendingVersion {
                 Button {
