@@ -16,6 +16,16 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.4.1 (build 8) — 2026-12-18
+
+**Why the version changed:** fixes to network and disk statistics plus lower background overhead, with no change to what the app can do, so the patch number goes up.
+
+- Fixed per-app download speed showing twice the real value: on some macOS versions the system socket table reports twice the received bytes. SJStats now calibrates this automatically using on-device loopback connections.
+- With a proxy in TUN mode or a VPN on, the proxy's internal forwarding connections are no longer counted again. Apps routed through it are tagged "Via proxy" and the proxy process is tagged "Proxy".
+- Disk read and write speed no longer counts mounted disk images (such as dmg files) a second time.
+- Lower background CPU use (about half in testing): the list of running apps is cached, the menu bar is drawn directly, sensors are read only when the menu bar, an alert or the panel needs them, and background network sampling no longer builds per-connection details.
+- The connection table's "Show loopback" option is now "Show on-device connections", covering loopback and proxy-internal forwarding.
+
 ## 1.4.0 (build 7) — 2026-12-03
 
 **Why the version changed:** the new **Battery** tab in the panel and the battery menu bar item are new features, so the minor version goes up.
