@@ -16,6 +16,14 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.4.4 (build 11) — 2026-12-18
+
+**Why the version changed:** fixes misaligned columns in the Processes page and adds a GPU usage hint, with no change to what the app can do, so the patch number goes up.
+
+- When the system always shows scroll bars (for example with a mouse connected), the Processes header no longer drifts out of line with the CPU, GPU and memory columns.
+- The menu bar shows overall GPU usage. When the GPU is mostly used by a process under CLI or System, the Processes page now says which one at the top; click **Show** to switch to that category sorted by GPU.
+- The GPU header tooltip now notes that when several processes use the GPU at once, their sum can exceed overall usage.
+
 ## 1.4.3 (build 10) — 2026-12-18
 
 **Why the version changed:** the Processes page gains a GPU usage column. By the rules a new feature would bump the minor number; this release is numbered 1.4.3 as requested.
