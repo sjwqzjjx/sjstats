@@ -36,6 +36,21 @@ public struct ProcessListQuery: Sendable, Equatable {
         return Array(known.sorted(by: order(sort)).prefix(max(0, limit)))
     }
 
+    /// GPU 主要被当前类别之外的进程占用时，返回那个占用最高的组，用于提示用户切换类别。
+    /// 要求它的占用不低于 `threshold`，且高于当前类别中占用最高的组。
+    public static func gpuLeaderOutside(
+        _ category: ProcessCategory?,
+        in groups: [ProcessGroup],
+        threshold: Double = 0.1
+    ) -> ProcessGroup? {
+        guard let category else { return nil }
+        let insideTop = groups.filter { $0.category == category }.compactMap(\.gpu).max() ?? 0
+        guard let leader = top(groups.filter { $0.category != category }, by: .gpu, limit: 1).first,
+              let gpu = leader.gpu, gpu >= threshold, gpu > insideTop
+        else { return nil }
+        return leader
+    }
+
     static func order(_ sort: ProcessSort) -> (ProcessGroup, ProcessGroup) -> Bool {
         { lhs, rhs in
             switch sort {

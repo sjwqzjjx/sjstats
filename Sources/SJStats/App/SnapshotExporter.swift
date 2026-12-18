@@ -133,7 +133,8 @@ enum SnapshotExporter {
     static func exportRealPopover(store: MonitorStore, to directory: URL) async {
         guard let screen = NSScreen.main else { return }
         let cases = [("light", NSAppearance.Name.aqua, PopoverTab.overview), ("dark", .darkAqua, .overview),
-                     ("network-light", .aqua, .network), ("network-dark", .darkAqua, .network)]
+                     ("network-light", .aqua, .network), ("network-dark", .darkAqua, .network),
+                     ("processes-light", .aqua, .processes), ("processes-dark", .darkAqua, .processes)]
         for (name, appearance, tab) in cases {
             NSApplication.shared.appearance = NSAppearance(named: appearance)
             let anchor = NSWindow(

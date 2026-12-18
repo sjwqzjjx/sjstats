@@ -70,4 +70,24 @@ struct ProcessListQueryTests {
         #expect(result.map(\.name) == ["c", "b", "d", "a"])
         #expect(ProcessListQuery.top(items, by: .gpu, limit: 5).map(\.name) == ["c", "b", "d"])
     }
+
+    @Test("GPU 主要被其他类别占用时给出提示对象")
+    func gpuLeaderOutside() {
+        func make(_ name: String, _ category: ProcessCategory, gpu: Double?) -> ProcessGroup {
+            ProcessGroup(
+                id: name, name: name, bundlePath: nil, category: category,
+                processes: [ProcessEntry(key: ProcessKey(pid: 1, startTime: 0), name: name, path: nil,
+                                         cpu: nil, gpu: gpu, memory: nil, isCurrentUser: true)],
+                appPid: nil
+            )
+        }
+        let items = [make("app", .app, gpu: 0.02), make("cli", .commandLine, gpu: 0.3),
+                     make("cli2", .commandLine, gpu: 0.2), make("sys", .system, gpu: 0.06)]
+        #expect(ProcessListQuery.gpuLeaderOutside(.app, in: items)?.name == "cli")
+        #expect(ProcessListQuery.gpuLeaderOutside(.commandLine, in: items) == nil, "本类别已是最高")
+        #expect(ProcessListQuery.gpuLeaderOutside(nil, in: items) == nil, "“全部”不提示")
+        let quiet = [make("app", .app, gpu: 0.01), make("sys", .system, gpu: 0.05)]
+        #expect(ProcessListQuery.gpuLeaderOutside(.app, in: quiet) == nil, "低于阈值不提示")
+    }
 }
+
