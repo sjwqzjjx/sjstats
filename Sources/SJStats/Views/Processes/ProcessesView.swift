@@ -38,12 +38,11 @@ struct ProcessesView: View {
         VStack(spacing: 10) {
             CategoryChips(selection: $category, snapshot: snapshot)
             VStack(spacing: 0) {
-                ProcessHeader(sort: $sort, showsGPU: snapshot.gpuAvailable)
-                Divider()
                 if snapshot.timestamp == .distantPast {
+                    header(showsGPU: snapshot.gpuAvailable)
                     ProgressView().controlSize(.small).frame(maxHeight: .infinity)
                 } else {
-                    list(groups, showsGPU: snapshot.gpuAvailable)
+                    list(groups, snapshot: snapshot)
                 }
             }
             .frame(height: Self.listHeight)
@@ -59,9 +58,39 @@ struct ProcessesView: View {
         }
     }
 
-    private func list(_ groups: [ProcessGroup], showsGPU: Bool) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
+    private func header(showsGPU: Bool) -> some View {
+        VStack(spacing: 0) {
+            ProcessHeader(sort: $sort, showsGPU: showsGPU)
+            Divider()
+        }
+        .background(Theme.cardBackground)
+    }
+
+    /// 表头作为固定的分区头放进滚动区，与各行同宽；显示滚动条时列也不会错位。
+    private func list(_ groups: [ProcessGroup], snapshot: ProcessSnapshot) -> some View {
+        let showsGPU = snapshot.gpuAvailable
+        let gpuLeader = showsGPU ? ProcessListQuery.gpuLeaderOutside(category, in: snapshot.groups) : nil
+        return ScrollView {
+            LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                Section {
+                    Spacer().frame(height: 4)
+                    if let gpuLeader {
+                        GPUElsewhereHint(group: gpuLeader) {
+                            category = gpuLeader.category
+                            sort = .gpu
+                        }
+                    }
+                    rows(groups, showsGPU: showsGPU)
+                    Spacer().frame(height: 4)
+                } header: {
+                    header(showsGPU: showsGPU)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ groups: [ProcessGroup], showsGPU: Bool) -> some View {
                 ForEach(groups) { group in
                     ProcessGroupRow(
                         group: group,
@@ -78,9 +107,6 @@ struct ProcessesView: View {
                         }
                     }
                 }
-            }
-            .padding(.vertical, 4)
-        }
     }
 
     @ViewBuilder
@@ -114,9 +140,9 @@ private struct CategoryChips: View {
     @Binding var selection: ProcessCategory?
     let snapshot: ProcessSnapshot
 
-    private let options: [(title: String, category: ProcessCategory?)] = [
-        (L("应用"), .app), (L("命令行"), .commandLine), (L("系统"), .system), (L("全部"), nil),
-    ]
+    private var options: [(title: String, category: ProcessCategory?)] {
+        [ProcessCategory.app, .commandLine, .system].map { ($0.title, $0) } + [(L("全部"), nil)]
+    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -144,6 +170,39 @@ private struct CategoryChips: View {
     }
 }
 
+extension ProcessCategory {
+    var title: String {
+        switch self {
+        case .app: L("应用")
+        case .commandLine: L("命令行")
+        case .system: L("系统")
+        }
+    }
+}
+
+/// GPU 主要被其他类别的进程占用时的提示，点“查看”切换到该类别并按 GPU 排序。
+private struct GPUElsewhereHint: View {
+    let group: ProcessGroup
+    let onShow: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "info.circle").foregroundStyle(Theme.gpu)
+            Text(L("GPU 主要由“%@”（%@）占用，在“%@”分类中",
+                   group.name, Format.precisePercent(group.gpu ?? 0), group.category.title))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Button(L("查看"), action: onShow)
+                .controlSize(.small)
+        }
+        .padding(.horizontal, ProcessColumns.horizontalPadding)
+        .padding(.vertical, 6)
+        .background(Theme.gpu.opacity(0.08))
+    }
+}
+
 private struct ProcessHeader: View {
     @Binding var sort: ProcessSort
     let showsGPU: Bool
@@ -154,7 +213,7 @@ private struct ProcessHeader: View {
             column("CPU", .cpu).frame(width: ProcessColumns.cpu, alignment: .trailing)
             if showsGPU {
                 column("GPU", .gpu).frame(width: ProcessColumns.gpu, alignment: .trailing)
-                    .help(L("GPU 占用：两次采样之间该进程占用 GPU 的时间比例，口径与活动监视器的“% GPU”一致"))
+                    .help(L("GPU 占用：两次采样之间该进程占用 GPU 的时间比例，口径与活动监视器的“% GPU”一致。多个进程同时使用 GPU 时，各进程之和可能高于菜单栏的整机使用率"))
             }
             column(L("内存"), .memory).frame(width: ProcessColumns.memory, alignment: .trailing)
             Spacer().frame(width: ProcessColumns.menu)
