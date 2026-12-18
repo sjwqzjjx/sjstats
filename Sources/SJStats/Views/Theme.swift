@@ -10,6 +10,7 @@ enum Theme {
 
     static let cpu = Color.blue
     static let cpuSystem = Color.red
+    static let gpu = Color.purple
     static let memoryApp = Color.green
     static let memoryWired = Color.orange
     static let memoryCompressed = Color.purple

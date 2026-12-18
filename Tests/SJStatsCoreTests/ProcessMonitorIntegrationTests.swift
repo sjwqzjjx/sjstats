@@ -36,4 +36,20 @@ struct ProcessMonitorIntegrationTests {
         let launchd = try #require(snapshot.groups.flatMap(\.processes).first { $0.pid == 1 })
         #expect(launchd.cpu != nil)
     }
+
+    @Test("能读到 GPU 客户端，第二轮各进程有 GPU 数值且在合理范围")
+    func gpuUsage() async throws {
+        let records = try #require(GPUClientReader.read(), "Apple Silicon 上应能读到 AppUsage")
+        #expect(!records.isEmpty)
+        let monitor = ProcessMonitor()
+        let first = await monitor.sample(runningApps: [])
+        #expect(first.gpuAvailable)
+        #expect(first.groups.allSatisfy { $0.gpu == nil }, "第一轮没有 GPU 基线")
+        try await Task.sleep(for: .milliseconds(500))
+        let second = await monitor.sample(runningApps: [])
+        let entries = second.groups.flatMap(\.processes)
+        #expect(entries.allSatisfy { $0.gpu != nil })
+        #expect(entries.allSatisfy { ($0.gpu ?? 0) >= 0 && ($0.gpu ?? 0) < 4 })
+    }
 }
+

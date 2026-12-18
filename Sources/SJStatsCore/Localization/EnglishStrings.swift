@@ -84,6 +84,7 @@ enum EnglishStrings {
         "拷贝 PID": "Copy PID",
         "更多操作": "More actions",
         "按%@排序": "Sort by %@",
+        "GPU 占用：两次采样之间该进程占用 GPU 的时间比例，口径与活动监视器的“% GPU”一致": "GPU usage: share of time the process kept the GPU busy between two samples, same measure as Activity Monitor’s “% GPU”",
         "结束": "Quit",
         "强制结束": "Force Quit",
         "结束…": "Quit…",

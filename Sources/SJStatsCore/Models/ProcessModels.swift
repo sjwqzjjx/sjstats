@@ -70,14 +70,25 @@ public struct ProcessEntry: Sendable, Equatable, Identifiable {
     public let path: String?
     /// 单核比例：1.0 表示占满一个核心。
     public let cpu: Double?
+    /// GPU 占用比例：1.0 表示整段时间独占 GPU；读不到时为 nil。
+    public let gpu: Double?
     public let memory: UInt64?
     public let isCurrentUser: Bool
 
-    public init(key: ProcessKey, name: String, path: String?, cpu: Double?, memory: UInt64?, isCurrentUser: Bool) {
+    public init(
+        key: ProcessKey,
+        name: String,
+        path: String?,
+        cpu: Double?,
+        gpu: Double? = nil,
+        memory: UInt64?,
+        isCurrentUser: Bool
+    ) {
         self.key = key
         self.name = name
         self.path = path
         self.cpu = cpu
+        self.gpu = gpu
         self.memory = memory
         self.isCurrentUser = isCurrentUser
     }
@@ -119,6 +130,11 @@ public struct ProcessGroup: Sendable, Equatable, Identifiable {
         return known.isEmpty ? nil : known.reduce(0, +)
     }
 
+    public var gpu: Double? {
+        let known = processes.compactMap(\.gpu)
+        return known.isEmpty ? nil : known.reduce(0, +)
+    }
+
     public var memory: UInt64? {
         let known = processes.compactMap(\.memory)
         return known.isEmpty ? nil : known.reduce(0, +)
@@ -134,10 +150,13 @@ public struct ProcessGroup: Sendable, Equatable, Identifiable {
 public struct ProcessSnapshot: Sendable, Equatable {
     public let timestamp: Date
     public let groups: [ProcessGroup]
+    /// 能否读取各进程的 GPU 占用；不能时界面隐藏 GPU 列。
+    public let gpuAvailable: Bool
 
-    public init(timestamp: Date, groups: [ProcessGroup]) {
+    public init(timestamp: Date, groups: [ProcessGroup], gpuAvailable: Bool = false) {
         self.timestamp = timestamp
         self.groups = groups
+        self.gpuAvailable = gpuAvailable
     }
 
     /// category 为 nil 时统计全部。

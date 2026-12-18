@@ -8,6 +8,7 @@ public enum ProcessGrouper {
     public static func group(
         _ processes: [RawProcess],
         cpu: [ProcessKey: Double],
+        gpu: [ProcessKey: Double] = [:],
         runningApps: [RunningAppInfo],
         currentUID: UInt32
     ) -> [ProcessGroup] {
@@ -45,6 +46,7 @@ public enum ProcessGrouper {
                 name: process.name,
                 path: process.path,
                 cpu: cpu[process.key],
+                gpu: gpu[process.key],
                 memory: process.memory,
                 isCurrentUser: process.uid == currentUID
             )

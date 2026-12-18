@@ -33,16 +33,17 @@ struct ProcessesView: View {
 
     var body: some View {
         let snapshot = store.processSnapshot
-        let groups = ProcessListQuery(category: category, sort: sort).apply(to: snapshot.groups)
+        let effectiveSort = sort == .gpu && !snapshot.gpuAvailable ? .cpu : sort
+        let groups = ProcessListQuery(category: category, sort: effectiveSort).apply(to: snapshot.groups)
         VStack(spacing: 10) {
             CategoryChips(selection: $category, snapshot: snapshot)
             VStack(spacing: 0) {
-                ProcessHeader(sort: $sort)
+                ProcessHeader(sort: $sort, showsGPU: snapshot.gpuAvailable)
                 Divider()
                 if snapshot.timestamp == .distantPast {
                     ProgressView().controlSize(.small).frame(maxHeight: .infinity)
                 } else {
-                    list(groups)
+                    list(groups, showsGPU: snapshot.gpuAvailable)
                 }
             }
             .frame(height: Self.listHeight)
@@ -58,19 +59,20 @@ struct ProcessesView: View {
         }
     }
 
-    private func list(_ groups: [ProcessGroup]) -> some View {
+    private func list(_ groups: [ProcessGroup], showsGPU: Bool) -> some View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(groups) { group in
                     ProcessGroupRow(
                         group: group,
+                        showsGPU: showsGPU,
                         isExpanded: expanded.contains(group.id),
                         onToggle: { toggle(group.id) },
                         onTerminate: { mode in request = TerminationRequest(target: .group(group), mode: mode) }
                     )
                     if expanded.contains(group.id), group.processes.count > 1 {
                         ForEach(group.processes) { entry in
-                            ProcessEntryRow(entry: entry) { mode in
+                            ProcessEntryRow(entry: entry, showsGPU: showsGPU) { mode in
                                 request = TerminationRequest(target: .process(entry), mode: mode)
                             }
                         }
@@ -144,11 +146,16 @@ private struct CategoryChips: View {
 
 private struct ProcessHeader: View {
     @Binding var sort: ProcessSort
+    let showsGPU: Bool
 
     var body: some View {
         HStack(spacing: 0) {
             column(L("名称"), .name).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 46)
             column("CPU", .cpu).frame(width: ProcessColumns.cpu, alignment: .trailing)
+            if showsGPU {
+                column("GPU", .gpu).frame(width: ProcessColumns.gpu, alignment: .trailing)
+                    .help(L("GPU 占用：两次采样之间该进程占用 GPU 的时间比例，口径与活动监视器的“% GPU”一致"))
+            }
             column(L("内存"), .memory).frame(width: ProcessColumns.memory, alignment: .trailing)
             Spacer().frame(width: ProcessColumns.menu)
         }
@@ -177,8 +184,9 @@ private struct ProcessHeader: View {
 
 /// 列宽常量，表头与行共用。
 enum ProcessColumns {
-    static let cpu: CGFloat = 62
-    static let memory: CGFloat = 72
+    static let cpu: CGFloat = 52
+    static let gpu: CGFloat = 50
+    static let memory: CGFloat = 66
     static let menu: CGFloat = 26
     static let horizontalPadding: CGFloat = 10
 }

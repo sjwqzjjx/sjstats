@@ -54,4 +54,20 @@ struct ProcessListQueryTests {
         let topMemory = ProcessListQuery.top(groups, by: .memory, limit: 5)
         #expect(topMemory.map(\.name) == ["c", "b", "d"])
     }
+
+    @Test("按 GPU 降序，未知排最后")
+    func gpuOrder() {
+        func make(_ name: String, gpu: Double?) -> ProcessGroup {
+            ProcessGroup(
+                id: name, name: name, bundlePath: nil, category: .app,
+                processes: [ProcessEntry(key: ProcessKey(pid: 1, startTime: 0), name: name, path: nil,
+                                         cpu: nil, gpu: gpu, memory: nil, isCurrentUser: true)],
+                appPid: nil
+            )
+        }
+        let items = [make("a", gpu: nil), make("b", gpu: 0.02), make("c", gpu: 0.4), make("d", gpu: 0.02)]
+        let result = ProcessListQuery(category: nil, sort: .gpu).apply(to: items)
+        #expect(result.map(\.name) == ["c", "b", "d", "a"])
+        #expect(ProcessListQuery.top(items, by: .gpu, limit: 5).map(\.name) == ["c", "b", "d"])
+    }
 }
