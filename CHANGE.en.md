@@ -16,6 +16,15 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.4.2 (build 9) — 2026-12-18
+
+**Why the version changed:** adds location and proxy exit details to the existing public IP display and fixes text that was too faint in light mode. These are display changes, so the patch number goes up.
+
+- The public IP in the Network tab now shows its approximate location (country · city). Hover for the full location and ISP.
+- With a proxy on (TUN, VPN or system proxy), the public IP box shows the proxy exit, and a row below shows the real exit IP and location, looked up while bypassing the proxy. It refreshes right away when the proxy is switched on or off.
+- The new external requests (`api.ip.sb` location lookup and AliDNS DNS-over-HTTPS) follow the "Show public IP" setting. See "Data sources and permissions" in the README.
+- The version number at the bottom of the panel and the PIDs in the process list were too faint in light mode; they now use a clearer color.
+
 ## 1.4.1 (build 8) — 2026-12-18
 
 **Why the version changed:** fixes to network and disk statistics plus lower background overhead, with no change to what the app can do, so the patch number goes up.
