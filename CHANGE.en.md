@@ -16,6 +16,14 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.4.3 (build 10) — 2026-12-18
+
+**Why the version changed:** the Processes page gains a GPU usage column. By the rules a new feature would bump the minor number; this release is numbered 1.4.3 as requested.
+
+- Each row in the Processes page shows GPU usage next to CPU and memory, and the list can be sorted by GPU. A group's value is the sum of its processes.
+- The data is the accumulated GPU time of each client of the GPU accelerator in IOKit, the same source as Activity Monitor's "% GPU". The column is hidden if it can't be read.
+- Adjusted column widths so "N processes" no longer wraps onto two lines in English.
+
 ## 1.4.2 (build 9) — 2026-12-18
 
 **Why the version changed:** adds location and proxy exit details to the existing public IP display and fixes text that was too faint in light mode. These are display changes, so the patch number goes up.
