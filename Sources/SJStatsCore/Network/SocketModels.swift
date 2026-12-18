@@ -86,6 +86,15 @@ public struct SocketRecord: Sendable, Equatable, Identifiable {
     }
 
     public var counters: ByteCounters { ByteCounters(received: rxBytes, sent: txBytes) }
+
+    /// 接收字节除以校准倍数（见 ReceiveCounterCalibration）。
+    public func dividingReceived(by factor: UInt64) -> SocketRecord {
+        guard factor > 1 else { return self }
+        return SocketRecord(
+            id: id, transport: transport, isIPv6: isIPv6, local: local, remote: remote, state: state,
+            rxBytes: rxBytes / factor, txBytes: txBytes, processName: processName, pid: pid
+        )
+    }
 }
 
 /// 地址范围。

@@ -17,7 +17,7 @@ struct TopologyPage: View {
         )
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
-                Text(L("按连接累计流量（不含本机回环）")).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L("按连接累计流量（不含本机内部连接）")).font(.system(size: 11)).foregroundStyle(.secondary)
                 Spacer()
                 LegendDot(color: TopologyStyle.color(.gateway), title: L("网关"))
                 LegendDot(color: TopologyStyle.color(.lanDevice), title: L("局域网"))

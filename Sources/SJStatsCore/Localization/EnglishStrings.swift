@@ -95,7 +95,11 @@ enum EnglishStrings {
         "“%@”已经退出或已变化，请刷新后重试": "“%@” has exited or changed. Refresh and try again.",
 
         // 网络面板与窗口
-        "按应用（不含本机回环）": "By app (excluding loopback)",
+        "按应用（不含本机内部连接）": "By app (excluding on-device connections)",
+        "经代理": "Via proxy",
+        "代理出口": "Proxy",
+        "经代理或 VPN 转发，这部分流量也计入代理 / VPN 进程": "Routed through a proxy or VPN; this traffic is also counted for the proxy / VPN process",
+        "代理或 VPN 进程：经它转发的其他应用流量也计入这里": "Proxy or VPN process: traffic it forwards for other apps is counted here too",
         "网络监控": "Network Monitor",
         "%@ 个连接 · 本次 %@": "%@ connections · %@ this session",
         "连接": "Connections",
@@ -131,7 +135,7 @@ enum EnglishStrings {
         "公网": "Internet",
         "任意": "Any",
         "协议": "Protocol",
-        "显示本机回环": "Show loopback",
+        "显示本机内部连接": "Show on-device connections",
         "监听地址": "Listen address",
         "所有接口": "All interfaces",
         "操作": "Action",
@@ -172,7 +176,7 @@ enum EnglishStrings {
         "随机 MAC": "Random MAC",
         "路由器": "Router",
         "未知设备": "Unknown device",
-        "按连接累计流量（不含本机回环）": "Cumulative traffic per connection (excluding loopback)",
+        "按连接累计流量（不含本机内部连接）": "Cumulative traffic per connection (excluding on-device connections)",
         "互联网": "Internet",
 
         // 网络概况

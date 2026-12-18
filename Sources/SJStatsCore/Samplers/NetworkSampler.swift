@@ -55,12 +55,39 @@ struct NetworkSampler {
                 if Int32(header.ifm_type) == RTM_IFINFO2,
                    offset + MemoryLayout<if_msghdr2>.size <= length {
                     let info = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
-                    if let name = interfaceName(index: info.ifm_index), NetworkInterfaceFilter.isPhysical(name) {
+                    let name = linkName(raw, offset: offset + MemoryLayout<if_msghdr2>.size,
+                                        end: offset + messageLength, addrs: info.ifm_addrs)
+                        ?? interfaceName(index: info.ifm_index)
+                    if let name, NetworkInterfaceFilter.isPhysical(name) {
                         result[name] = InterfaceCounters(
                             bytes: ByteCounters(received: info.ifm_data.ifi_ibytes, sent: info.ifm_data.ifi_obytes),
                             linkSpeed: info.ifm_data.ifi_baudrate
                         )
                     }
+                }
+                offset += messageLength
+            }
+            return result
+        }
+    }
+
+    /// 供测试核对：每个接口从链路层地址读到的名称与 if_indextoname 的结果。
+    static func interfaceNamePairs() -> [(link: String?, index: String?)] {
+        guard let (buffer, length) = readInterfaceList() else { return [] }
+        return buffer.withUnsafeBytes { raw in
+            var result: [(link: String?, index: String?)] = []
+            var offset = 0
+            while offset + MemoryLayout<if_msghdr>.size <= length {
+                let header = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr.self)
+                let messageLength = Int(header.ifm_msglen)
+                guard messageLength > 0 else { break }
+                if Int32(header.ifm_type) == RTM_IFINFO2, offset + MemoryLayout<if_msghdr2>.size <= length {
+                    let info = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
+                    result.append((
+                        linkName(raw, offset: offset + MemoryLayout<if_msghdr2>.size,
+                                 end: offset + messageLength, addrs: info.ifm_addrs),
+                        interfaceName(index: info.ifm_index)
+                    ))
                 }
                 offset += messageLength
             }
@@ -81,6 +108,18 @@ struct NetworkSampler {
             }
         }
         return nil
+    }
+
+    /// RTM_IFINFO2 消息后紧跟接口的链路层地址（sockaddr_dl），其中带有接口名。
+    /// 直接从中读取，避免每个网卡每次都调用 if_indextoname（它内部会重新读一遍整张接口表）。
+    static func linkName(_ raw: UnsafeRawBufferPointer, offset: Int, end: Int, addrs: Int32) -> String? {
+        guard addrs & RTA_IFP != 0, offset + MemoryLayout<sockaddr_dl>.size <= min(end, raw.count) else { return nil }
+        let link = raw.loadUnaligned(fromByteOffset: offset, as: sockaddr_dl.self)
+        let nameLength = Int(link.sdl_nlen)
+        let dataOffset = offset + MemoryLayout<sockaddr_dl>.offset(of: \.sdl_data)!
+        guard Int32(link.sdl_family) == AF_LINK, nameLength > 0, dataOffset + nameLength <= min(end, raw.count)
+        else { return nil }
+        return String(decoding: UnsafeRawBufferPointer(rebasing: raw[dataOffset..<(dataOffset + nameLength)]), as: UTF8.self)
     }
 
     private static func interfaceName(index: UInt16) -> String? {

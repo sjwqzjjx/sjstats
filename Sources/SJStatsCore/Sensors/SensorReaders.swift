@@ -193,20 +193,22 @@ final class SensorSampler {
     private var temperatures: [(String, Double)] = []
     private var temperaturesReadAt: Date?
 
-    func sample() -> SensorReadings {
+    func sample(demand: SensorDemand = .all) -> SensorReadings {
         let now = Date()
-        if temperaturesReadAt.map({ now.timeIntervalSince($0) >= Self.temperatureInterval }) ?? true {
+        let wantsTemperatures = demand.contains(.temperatures)
+        if wantsTemperatures, temperaturesReadAt.map({ now.timeIntervalSince($0) >= Self.temperatureInterval }) ?? true {
             temperatures = hid?.readings() ?? []
             temperaturesReadAt = now
         }
         return SensorReadings(
-            cpuTemperature: TemperatureAggregator.cpuTemperature(from: temperatures),
-            hottestTemperature: TemperatureAggregator.hottest(from: temperatures),
-            gpuUsage: GPUStatistics.usage(from: GPUReader.statistics()),
-            gpuTemperature: TemperatureAggregator.average(gpuTemperatureKeys.compactMap { smc?.read($0) }),
-            systemPower: smc?.read("PSTR").flatMap { $0 > 0 ? $0 : nil },
-            fans: readFans(),
-            battery: BatteryReader.read()
+            cpuTemperature: wantsTemperatures ? TemperatureAggregator.cpuTemperature(from: temperatures) : nil,
+            hottestTemperature: wantsTemperatures ? TemperatureAggregator.hottest(from: temperatures) : nil,
+            gpuUsage: demand.contains(.gpuUsage) ? GPUStatistics.usage(from: GPUReader.statistics()) : nil,
+            gpuTemperature: demand.contains(.gpuTemperature)
+                ? TemperatureAggregator.average(gpuTemperatureKeys.compactMap { smc?.read($0) }) : nil,
+            systemPower: demand.contains(.power) ? smc?.read("PSTR").flatMap { $0 > 0 ? $0 : nil } : nil,
+            fans: demand.contains(.fans) ? readFans() : [],
+            battery: demand.contains(.battery) ? BatteryReader.read() : nil
         )
     }
 

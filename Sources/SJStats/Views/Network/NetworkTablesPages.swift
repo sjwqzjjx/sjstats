@@ -24,7 +24,7 @@ struct NetworkConnectionsPage: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 180)
-                Toggle(L("显示本机回环"), isOn: $showsLoopback).toggleStyle(.checkbox)
+                Toggle(L("显示本机内部连接"), isOn: $showsLoopback).toggleStyle(.checkbox)
                 Spacer()
                 Text(L("%@ 个连接", String(rows.count))).font(.system(size: 11)).foregroundStyle(.secondary)
             }
@@ -62,7 +62,7 @@ struct NetworkConnectionsPage: View {
 
     private var rows: [ConnectionInfo] {
         snapshot.activeConnections
-            .filter { showsLoopback || !$0.record.isLoopback }
+            .filter { showsLoopback || !$0.isInternal }
             .filter { protocolFilter == .all || $0.record.transport.rawValue == protocolFilter.rawValue }
             .filter { item in
                 query.isEmpty

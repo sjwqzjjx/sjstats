@@ -37,7 +37,7 @@ public actor LANMonitor {
     ) async -> [String: String] {
         let lanAddresses = arp.filter { $0.mac != nil }.map(\.ip) + [network?.address].compactMap { $0 }
         var bytesByHost: [String: UInt64] = [:]
-        for item in activity.activeConnections where !item.record.isLoopback {
+        for item in activity.activeConnections where !item.isInternal {
             guard let host = item.record.remote?.host else { continue }
             bytesByHost[host, default: 0] += item.record.rxBytes + item.record.txBytes
         }

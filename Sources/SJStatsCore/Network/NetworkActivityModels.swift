@@ -42,6 +42,10 @@ public struct AppTraffic: Sendable, Equatable, Identifiable {
     public let connections: Int
     /// 最近若干次采样的速率，旧在前。
     public let history: [TrafficPoint]
+    /// 本轮有经代理（TUN）或 VPN 的连接：这部分流量还会计入代理 / VPN 进程。
+    public let usesTunnel: Bool
+    /// 本身是代理或 VPN：它经物理网卡收发的流量包含了其他应用经它转发的部分。
+    public let relaysTunnel: Bool
 
     public init(
         identity: AppIdentity,
@@ -49,7 +53,9 @@ public struct AppTraffic: Sendable, Equatable, Identifiable {
         current: TrafficPoint,
         session: ByteCounters,
         connections: Int,
-        history: [TrafficPoint]
+        history: [TrafficPoint],
+        usesTunnel: Bool = false,
+        relaysTunnel: Bool = false
     ) {
         self.identity = identity
         self.pids = pids
@@ -57,6 +63,8 @@ public struct AppTraffic: Sendable, Equatable, Identifiable {
         self.session = session
         self.connections = connections
         self.history = history
+        self.usesTunnel = usesTunnel
+        self.relaysTunnel = relaysTunnel
     }
 
     public var id: String { identity.id }
@@ -70,15 +78,22 @@ public struct ConnectionInfo: Sendable, Equatable, Identifiable {
     public let rate: TrafficPoint
     /// 套接字所属进程（含启动时间与是否属于当前用户），用于安全地结束进程。
     public let process: ProcessEntry?
+    public let route: SocketRoute
 
-    public init(record: SocketRecord, app: AppIdentity?, rate: TrafficPoint, process: ProcessEntry? = nil) {
+    public init(
+        record: SocketRecord, app: AppIdentity?, rate: TrafficPoint,
+        process: ProcessEntry? = nil, route: SocketRoute = .direct
+    ) {
         self.record = record
         self.app = app
         self.rate = rate
         self.process = process
+        self.route = route
     }
 
     public var id: UInt64 { record.id }
+    /// 本机内部通信：回环，或代理在虚拟网卡上转发的一侧。不计入应用流量。
+    public var isInternal: Bool { record.isLoopback || route == .relay }
 
     // 以下属性供表格排序使用。
     public var appName: String { app?.name ?? record.processName }

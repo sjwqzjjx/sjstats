@@ -56,6 +56,7 @@ final class MonitorStore {
     @ObservationIgnored private var lanTask: Task<Void, Never>?
     @ObservationIgnored private var overviewTask: Task<Void, Never>?
     @ObservationIgnored private var publicIPFetchedAt: Date?
+    @ObservationIgnored private var lastSensorDemand: SensorDemand = []
 
     /// 网卡概况在面板打开期间的刷新间隔。
     static let overviewInterval: Duration = .seconds(5)
@@ -67,6 +68,11 @@ final class MonitorStore {
     /// 需要逐秒刷新网络明细的界面（面板、监控窗口）。
     @ObservationIgnored private var networkDetailReasons: Set<String> = []
     @ObservationIgnored private var processReasons: Set<String> = []
+
+    @ObservationIgnored private var runningAppsCache: [RunningAppInfo]?
+    @ObservationIgnored private var runningAppsReadAt: Date?
+    @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
+    static let runningAppsMaxAge: TimeInterval = 30
 
     /// 无界面查看时的网络采样间隔：保持“本次”累计，同时降低开销。
     static let networkIdleInterval: Duration = .seconds(3)
@@ -91,7 +97,8 @@ final class MonitorStore {
         restartNetworkLoop()
         samplingTask = Task { [weak self, monitor] in
             while !Task.isCancelled {
-                let next = await monitor.sample()
+                guard let demand = self?.sensorDemand else { break }
+                let next = await monitor.sample(sensorDemand: demand)
                 guard let self else { break }
                 self.apply(next)
                 try? await Task.sleep(for: .seconds(self.settings.preferences.sampleInterval))
@@ -139,10 +146,36 @@ final class MonitorStore {
         }
     }
 
+    /// 需要读取的传感器：面板打开时全部读取；否则只读菜单栏显示的项与温度告警用到的项。
+    var sensorDemand: SensorDemand {
+        if overviewTask != nil { return .all }
+        let preferences = settings.preferences
+        var demand = SensorDemand.forMenuBar(preferences.menuBarItems)
+        if preferences.alerts.temperatureEnabled { demand.insert(.temperatures) }
+        return demand
+    }
+
+    /// 需求变多时（面板打开、菜单栏新增项）立即补读传感器，避免等下一轮采样时显示空白。
+    func refreshSensorsIfNeeded() {
+        let demand = sensorDemand
+        guard !lastSensorDemand.isSuperset(of: demand) else {
+            lastSensorDemand = demand
+            return
+        }
+        lastSensorDemand = demand
+        Task { [weak self, monitor] in
+            let sensors = await monitor.refreshSensors(demand: demand)
+            guard let self, self.snapshot.timestamp != .distantPast else { return }
+            self.snapshot = self.snapshot.replacingSensors(sensors)
+            self.onSnapshotUpdate?()
+        }
+    }
+
     /// 面板打开期间刷新网卡概况，并按需查询公网 IP。
     func setOverviewMonitoring(_ active: Bool) {
         overviewTask?.cancel()
         overviewTask = nil
+        defer { refreshSensorsIfNeeded() }
         guard active else { return }
         overviewTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -203,10 +236,12 @@ final class MonitorStore {
     /// 重新启动网络采样循环，使新的间隔立即生效（变为逐秒时马上采一次）。
     private func restartNetworkLoop() {
         networkTask?.cancel()
-        let interval = networkDetailReasons.isEmpty ? Self.networkIdleInterval : Self.sampleInterval
+        let detail = !networkDetailReasons.isEmpty
+        let interval = detail ? Self.sampleInterval : Self.networkIdleInterval
         networkTask = Task { [weak self, networkMonitor] in
             while !Task.isCancelled {
-                let next = await networkMonitor.sample(runningApps: Self.runningApps())
+                guard let apps = self?.runningApps() else { break }
+                let next = await networkMonitor.sample(runningApps: apps, includeConnections: detail)
                 guard !Task.isCancelled, let self else { break }
                 self.networkActivity = next
                 try? await Task.sleep(for: interval)
@@ -229,7 +264,7 @@ final class MonitorStore {
             await processMonitor.resetBaseline()
             var delay = Self.firstProcessDelay
             while !Task.isCancelled {
-                let apps = Self.runningApps()
+                guard let apps = self?.runningApps() else { break }
                 let next = await processMonitor.sample(runningApps: apps)
                 guard !Task.isCancelled, let self else { break }
                 self.processSnapshot = next
@@ -242,7 +277,33 @@ final class MonitorStore {
     /// 首轮只建立 CPU 基线，缩短第二轮的等待让数值尽快出现。
     private static let firstProcessDelay: Duration = .milliseconds(500)
 
-    private static func runningApps() -> [RunningAppInfo] {
+    /// 运行中的应用列表在主线程读取较慢（逐个取 bundleURL、名称），网络与进程采样每秒都要用，
+    /// 因此缓存起来：应用启动或退出时作废，另设最长有效期兜底（激活策略变化没有通知）。
+    private func runningApps() -> [RunningAppInfo] {
+        let now = Date()
+        if let runningAppsCache, let runningAppsReadAt,
+           now.timeIntervalSince(runningAppsReadAt) < Self.runningAppsMaxAge {
+            return runningAppsCache
+        }
+        observeWorkspaceIfNeeded()
+        let fresh = Self.readRunningApps()
+        runningAppsCache = fresh
+        runningAppsReadAt = now
+        return fresh
+    }
+
+    private func observeWorkspaceIfNeeded() {
+        guard workspaceObservers.isEmpty else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        workspaceObservers = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification]
+            .map { name in
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.runningAppsCache = nil }
+                }
+            }
+    }
+
+    private static func readRunningApps() -> [RunningAppInfo] {
         NSWorkspace.shared.runningApplications.compactMap { app in
             guard app.activationPolicy != .prohibited, let bundle = app.bundleURL else { return nil }
             let name = app.localizedName ?? bundle.deletingPathExtension().lastPathComponent

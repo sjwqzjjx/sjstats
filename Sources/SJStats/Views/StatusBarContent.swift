@@ -1,5 +1,4 @@
 import SJStatsCore
-import SwiftUI
 
 /// 菜单栏上要显示的内容，用于判断是否需要重新渲染。
 struct StatusBarContent: Equatable {
@@ -85,72 +84,5 @@ struct StatusBarContent: Equatable {
 
     private static func degrees(_ celsius: Double?) -> String {
         celsius.map { "\(Int($0.rounded()))°" } ?? "--"
-    }
-}
-
-/// 菜单栏条目：CPU｜GPU｜MEM｜SSD｜↑↓网速。
-/// 以模板图片渲染，只使用黑色与透明度，由系统按菜单栏外观着色；不画背景，
-/// 点击时的高亮由状态栏按钮负责。
-struct StatusBarView: View {
-    static let height: CGFloat = 22
-
-    let content: StatusBarContent
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(content.metrics.enumerated()), id: \.element.id) { index, metric in
-                if index > 0 { SegmentDivider() }
-                MetricSegment(metric: metric)
-            }
-            if let network = content.network {
-                if !content.metrics.isEmpty { SegmentDivider() }
-                NetworkSegment(upload: network.upload, download: network.download)
-            }
-        }
-        .padding(.horizontal, 4)
-        .frame(height: Self.height)
-        .foregroundStyle(Color.black)
-    }
-}
-
-private struct MetricSegment: View {
-    let metric: StatusBarContent.Metric
-
-    var body: some View {
-        VStack(spacing: -2) {
-            Text(metric.value)
-                .font(.system(size: 11, weight: .semibold).monospacedDigit())
-            Text(metric.label)
-                .font(.system(size: 7, weight: .medium))
-                .opacity(0.75)
-        }
-        .lineLimit(1)
-        // 风扇转速可达 4 位数、电量可达 100%，单独加宽。
-        .frame(width: metric.isWide ? 58 : (metric.id == "FAN" || metric.id == "BAT" ? 36 : 32))
-    }
-}
-
-private struct NetworkSegment: View {
-    let upload: String
-    let download: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: -1) {
-            Text("↑ " + upload)
-            Text("↓ " + download)
-        }
-        .font(.system(size: 9, weight: .semibold).monospacedDigit())
-        .lineLimit(1)
-        .frame(width: 58, alignment: .leading)
-        .padding(.leading, 4)
-    }
-}
-
-private struct SegmentDivider: View {
-    var body: some View {
-        Rectangle()
-            .fill(Color.black.opacity(0.3))
-            .frame(width: 1, height: 12)
-            .padding(.horizontal, 2)
     }
 }

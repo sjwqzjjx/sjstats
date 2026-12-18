@@ -15,7 +15,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private var renderedContent: StatusBarContent?
     private var renderedLanguage: ResolvedLanguage?
     /// 离屏视图只用于绘制位图，不进入视图层级。
-    private let renderView = NSHostingView(rootView: StatusBarView(content: .placeholder))
 
     init(store: MonitorStore) {
         self.store = store
@@ -46,6 +45,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             _ = store.settings.preferences.language
         } onChange: { [weak self] in
             Task { @MainActor in
+                self?.store.refreshSensorsIfNeeded()
                 self?.render()
                 self?.observePreferences()
             }
@@ -66,19 +66,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         button.setAccessibilityValue(content.accessibilityText)
     }
 
-    /// 用 CPU 位图绘制。ImageRenderer 会初始化 GPU 渲染环境，常驻约 170 MB 显存。
+    /// 直接画位图（见 StatusBarRenderer）。不用 ImageRenderer：它会初始化 GPU 渲染环境，常驻约 170 MB 显存。
     private func makeImage(_ content: StatusBarContent) -> NSImage? {
-        renderView.rootView = StatusBarView(content: content)
-        let size = renderView.fittingSize
-        guard size.width > 0, size.height > 0 else { return nil }
-        renderView.frame = NSRect(origin: .zero, size: size)
-        renderView.layoutSubtreeIfNeeded()
-        guard let bitmap = renderView.bitmapImageRepForCachingDisplay(in: renderView.bounds) else { return nil }
-        renderView.cacheDisplay(in: renderView.bounds, to: bitmap)
-        let image = NSImage(size: size)
-        image.addRepresentation(bitmap)
-        image.isTemplate = true
-        return image
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
+        return StatusBarRenderer.image(for: content, scale: scale)
     }
 
     /// 隐藏面板箭头：箭头属于系统的半透明材质，无法与不透明背景同色。
