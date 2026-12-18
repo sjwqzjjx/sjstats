@@ -70,7 +70,7 @@ Declining does not affect anything else.
 
 - Filter at the top: Apps / CLI / System / All. Each number is the count in that group.
 - An app's helper processes are merged into one row that shows the process count. Click the row to expand it.
-- Sort by name, CPU or memory.
+- Each row shows CPU, GPU and memory usage; sort by name, CPU, GPU or memory. A group's values are the sum of its processes. GPU uses the same measure as Activity Monitor's "% GPU"; the column is hidden if it can't be read.
 - The **⋯** menu at the end of each row can:
   - quit or force quit the process;
   - show it in Finder;
@@ -143,7 +143,7 @@ Declining does not affect anything else.
   - Sensors: GPU, power, fans, battery.
 - **Processes**
   - Grouped into Apps, CLI and System; an app's helper processes are merged into one group.
-  - Sort by name, CPU or memory; expand a group to see its child processes.
+  - Shows CPU, GPU and memory usage; sort by name, CPU, GPU or memory; expand a group to see its child processes.
   - Quit or force quit processes. Before doing so, SJStats checks the process identity again, so a reused PID is never killed by mistake.
 - **Network**
   - Connected interfaces: name, live upload and download speed, link speed (the transmit rate for Wi-Fi), and type or band.
@@ -250,6 +250,7 @@ With both turned off, SJStats makes no network requests at all.
 | Update check | `appcast.xml` in the GitHub release (Sparkle 2) | Updates must pass EdDSA signature verification; can be turned off in Settings |
 | Current user's processes | `sysctl KERN_PROC_ALL`, `proc_pid_rusage` | Read exactly, every second |
 | Other users' processes | The system's setuid `/bin/ps` | Every 2.5 seconds; memory is RSS |
+| Per-process GPU usage | `AppUsage.accumulatedGPUTime` of each user client under the GPU accelerator (`IOAccelerator`) in IOKit | Delta between two samples divided by elapsed time, same source as Activity Monitor; read only while the panel or the memory cleanup page is open |
 | Per-app traffic, connections, ports | sysctl `net.inet.{tcp,udp}.pcblist_n` | Same source as netstat, covers all processes; parsed in-process |
 | LAN devices | sysctl `NET_RT_FLAGS` (ARP table), SystemConfiguration | Parsed in-process |
 | CPU temperature | HID temperature sensors (`PMU tdie*`) | Private API, looked up by symbol at runtime |

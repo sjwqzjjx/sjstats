@@ -5,6 +5,7 @@ import SwiftUI
 /// 应用组或独立进程的一行。
 struct ProcessGroupRow: View {
     let group: ProcessGroup
+    let showsGPU: Bool
     let isExpanded: Bool
     let onToggle: () -> Void
     let onTerminate: (ProcessTerminator.Mode) -> Void
@@ -16,7 +17,8 @@ struct ProcessGroupRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
                 if group.processes.count > 1 {
-                    Text(L("%@ 个进程", String(group.processes.count))).font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text(L("%@ 个进程", String(group.processes.count)))
+                        .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             if !group.canTerminate {
@@ -26,7 +28,7 @@ struct ProcessGroupRow: View {
                     .help(L("属于其他用户，需要管理员权限才能结束"))
             }
             Spacer(minLength: 4)
-            ValueColumns(cpu: group.cpu, memory: group.memory)
+            ValueColumns(cpu: group.cpu, gpu: showsGPU ? .some(group.gpu) : nil, memory: group.memory)
             ActionMenu(
                 canTerminate: group.canTerminate,
                 path: group.bundlePath ?? group.processes.first?.path,
@@ -61,6 +63,7 @@ struct ProcessGroupRow: View {
 /// 展开后的子进程行。
 struct ProcessEntryRow: View {
     let entry: ProcessEntry
+    let showsGPU: Bool
     let onTerminate: (ProcessTerminator.Mode) -> Void
 
     var body: some View {
@@ -71,7 +74,7 @@ struct ProcessEntryRow: View {
                 Text("PID \(entry.pid)").font(.system(size: 9)).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 4)
-            ValueColumns(cpu: entry.cpu, memory: entry.memory, fontSize: 11)
+            ValueColumns(cpu: entry.cpu, gpu: showsGPU ? .some(entry.gpu) : nil, memory: entry.memory, fontSize: 11)
             ActionMenu(canTerminate: entry.isCurrentUser, path: entry.path, pid: entry.pid, onTerminate: onTerminate)
         }
         .padding(.horizontal, ProcessColumns.horizontalPadding)
@@ -83,6 +86,8 @@ struct ProcessEntryRow: View {
 
 private struct ValueColumns: View {
     let cpu: Double?
+    /// 外层 nil 表示不显示 GPU 列；内层 nil 表示数值未知。
+    let gpu: Double??
     let memory: UInt64?
     var fontSize: CGFloat = 13
 
@@ -91,6 +96,12 @@ private struct ValueColumns: View {
             Text(cpu.map(Format.precisePercent) ?? "—")
                 .foregroundStyle(Theme.cpu)
                 .frame(width: ProcessColumns.cpu, alignment: .trailing)
+            if let gpu {
+                // 低于 0.05% 显示为 0.0%，用次要色，避免整列彩色干扰阅读。
+                Text(gpu.map(Format.precisePercent) ?? "—")
+                    .foregroundStyle((gpu ?? 0) >= 0.0005 ? AnyShapeStyle(Theme.gpu) : AnyShapeStyle(.secondary))
+                    .frame(width: ProcessColumns.gpu, alignment: .trailing)
+            }
             Text(memory.map(Format.bytes) ?? "—")
                 .foregroundStyle(.secondary)
                 .frame(width: ProcessColumns.memory, alignment: .trailing)

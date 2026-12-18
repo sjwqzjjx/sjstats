@@ -3,6 +3,7 @@ import Foundation
 public enum ProcessSort: Sendable, Equatable, CaseIterable {
     case name
     case cpu
+    case gpu
     case memory
 }
 
@@ -27,6 +28,7 @@ public struct ProcessListQuery: Sendable, Equatable {
         let known = groups.filter { group in
             switch sort {
             case .cpu: group.cpu != nil
+            case .gpu: group.gpu != nil
             case .memory: group.memory != nil
             case .name: true
             }
@@ -41,6 +43,8 @@ public struct ProcessListQuery: Sendable, Equatable {
                 return byName(lhs, rhs)
             case .cpu:
                 return descending(lhs.cpu, rhs.cpu) ?? byName(lhs, rhs)
+            case .gpu:
+                return descending(lhs.gpu, rhs.gpu) ?? byName(lhs, rhs)
             case .memory:
                 return descending(lhs.memory.map(Double.init), rhs.memory.map(Double.init)) ?? byName(lhs, rhs)
             }

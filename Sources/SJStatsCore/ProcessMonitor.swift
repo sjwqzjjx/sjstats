@@ -14,6 +14,7 @@ public actor ProcessMonitor {
     private var previousTime: Date?
     private var ps = PsState()
     private var lastSnapshot: ProcessSnapshot?
+    private var gpu = GPUState()
 
     public init() {}
 
@@ -22,6 +23,7 @@ public actor ProcessMonitor {
         previousCPU = [:]
         previousTime = nil
         ps = PsState()
+        gpu = GPUState()
         lastSnapshot = nil
     }
 
@@ -53,8 +55,11 @@ public actor ProcessMonitor {
         previousCPU = nextBaseline
         previousTime = now
 
-        let groups = ProcessGrouper.group(merged, cpu: cpu, runningApps: runningApps, currentUID: currentUID)
-        let snapshot = ProcessSnapshot(timestamp: now, groups: groups)
+        let gpuUsage = gpu.sample(now: now, keys: raws.map(\.key))
+        let groups = ProcessGrouper.group(
+            merged, cpu: cpu, gpu: gpuUsage ?? [:], runningApps: runningApps, currentUID: currentUID
+        )
+        let snapshot = ProcessSnapshot(timestamp: now, groups: groups, gpuAvailable: gpu.isAvailable)
         lastSnapshot = snapshot
         return snapshot
     }
@@ -104,6 +109,30 @@ private struct PsState {
         memory = nextMemory
         cpuTime = nextTime
         lastRun = now
+    }
+}
+
+/// GPU 累计时间的基线。读不到字段时 `isAvailable` 为 false，界面隐藏 GPU 列。
+private struct GPUState {
+    private(set) var isAvailable = false
+    private var baseline: [UInt64: UInt64]?
+    private var lastRun: Date?
+
+    /// 首轮只建立基线，返回 nil（数值未知）。
+    mutating func sample(now: Date, keys: [ProcessKey]) -> [ProcessKey: Double]? {
+        guard let records = GPUClientReader.read() else {
+            isAvailable = false
+            baseline = nil
+            lastRun = nil
+            return nil
+        }
+        isAvailable = true
+        let interval = lastRun.map { now.timeIntervalSince($0) } ?? 0
+        let hadBaseline = baseline != nil
+        let usage = GPUUsageCalculator.usage(previous: baseline, current: records, interval: interval)
+        baseline = GPUUsageCalculator.baseline(records)
+        lastRun = now
+        return hadBaseline && interval > 0 ? GPUUsageCalculator.align(usage, to: keys) : nil
     }
 }
 
