@@ -81,7 +81,7 @@ Declining does not affect anything else.
 **Network** (right)
 
 - At the top is a card for each connected interface: its name, live upload and download speed, link speed, and type.
-- Below that is the connection path: local IP → router → public IP. The IPs are blurred in the screenshot.
+- Below that is the connection path: local IP → router → public IP with its approximate location. The IPs are blurred in the screenshot. With a proxy on (TUN, VPN or system proxy), the public IP box shows the proxy exit, and a row below it shows the real exit IP and location, looked up while bypassing the proxy.
 - The list shows live download and upload speed per app, plus its connection count and traffic this session (loopback traffic is excluded).
 - When a proxy in TUN mode or a VPN is on, apps routed through it are tagged "Via proxy" and the proxy or VPN process is tagged "Proxy". The same traffic is counted in both places, so the list adds up to more than the interface total; the menu bar and the interface card show the interface total.
 - **Network Monitor** in the top-right corner opens the window shown below.
@@ -147,7 +147,7 @@ Declining does not affect anything else.
   - Quit or force quit processes. Before doing so, SJStats checks the process identity again, so a reused PID is never killed by mistake.
 - **Network**
   - Connected interfaces: name, live upload and download speed, link speed (the transmit rate for Wi-Fi), and type or band.
-  - Connection path: local IP → router → public IP.
+  - Connection path: local IP → router → public IP with its approximate location; with a proxy on, both the proxy exit and the real exit are shown.
   - Live speed per app, plus a link to the Network Monitor window.
 - **Battery** (shown only on Macs with a built-in battery)
   - Charge level, charging state, estimated time to full or remaining, and the power adapter.
@@ -227,7 +227,10 @@ All system data is read locally. SJStats needs no root access, installs no privi
 
 The app makes only two kinds of network requests, and both can be turned off in Settings:
 
-- **Public IP lookup**: while the Network panel is open, sends a GET request with no parameters to `https://api.ipify.org` at most once every 5 minutes. It is used only to show this Mac's public IP. Turn it off in **Settings › General › Show public IP**.
+- **Public IP lookup**: while the Network panel is open, runs at most once every 5 minutes (and right away when a proxy is switched on or off), only to show the exit IP and its approximate location. Turn it off in **Settings › General › Show public IP**; none of these requests are sent then:
+  - A GET request with no parameters to `https://api.ipify.org` to get the public IP.
+  - `https://api.ip.sb/geoip/<that IP>` for its country, region, city and ISP.
+  - When a proxy is detected (a tunnel interface such as utun with an address, or an HTTP / HTTPS / SOCKS / auto proxy in System Settings), a request to `https://api.ip.sb/geoip` bound to the physical interface and bypassing the system proxy, to find the real exit. In TUN mode the proxy takes over system DNS, so that hostname is first resolved over the physical interface through AliDNS DNS-over-HTTPS (`https://223.5.5.5/resolve`, falling back to `https://1.1.1.1/dns-query`).
 - **Update check**: at most once a day, reads the update feed from `https://github.com/sjwqzjjx/sjstats/releases/latest/download/appcast.xml`.
   - When a new version exists and you agree (or automatic install is on), it downloads the dmg from the same GitHub release.
   - No system information is sent (`SUEnableSystemProfiling` is off).
@@ -243,7 +246,7 @@ With both turned off, SJStats makes no network requests at all.
 | Interface traffic and link speed | sysctl `NET_RT_IFLIST2` | Physical interfaces only, so VPN tunnels are not double-counted |
 | Interface name and type | SystemConfiguration | For example "Ethernet" or "Wi-Fi" |
 | Wi-Fi transmit rate and band | CoreWLAN | Hidden when not connected or unavailable |
-| Public IP | `https://api.ipify.org` | Can be turned off in Settings |
+| Public IP and location | `https://api.ipify.org`, `https://api.ip.sb/geoip`; with a proxy on, a direct lookup over the physical interface, resolved through `223.5.5.5` DoH | Can be turned off in Settings |
 | Update check | `appcast.xml` in the GitHub release (Sparkle 2) | Updates must pass EdDSA signature verification; can be turned off in Settings |
 | Current user's processes | `sysctl KERN_PROC_ALL`, `proc_pid_rusage` | Read exactly, every second |
 | Other users' processes | The system's setuid `/bin/ps` | Every 2.5 seconds; memory is RSS |

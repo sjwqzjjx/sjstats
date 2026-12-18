@@ -12,7 +12,11 @@ struct NetworkAppsView: View {
 
     var body: some View {
         let snapshot = store.networkActivity
-        let overviewHeight = NetworkOverviewSection.height(cardCount: store.networkOverview.interfaces.count)
+        let address = store.settings.preferences.showPublicIP ? store.publicAddress : nil
+        let overviewHeight = NetworkOverviewSection.height(
+            cardCount: store.networkOverview.interfaces.count,
+            showsRealExit: address?.isProxied == true && address?.direct != nil
+        )
         VStack(spacing: 10) {
             NetworkOverviewSection(store: store)
             HStack {

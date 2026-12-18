@@ -68,7 +68,7 @@ struct ProcessEntryRow: View {
             Spacer().frame(width: 46)
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.name).font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
-                Text("PID \(entry.pid)").font(.system(size: 9)).foregroundStyle(.tertiary).monospacedDigit()
+                Text("PID \(entry.pid)").font(.system(size: 9)).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 4)
             ValueColumns(cpu: entry.cpu, memory: entry.memory, fontSize: 11)
