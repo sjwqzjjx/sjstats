@@ -16,6 +16,12 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.4.5 (build 12) — 2026-12-23
+
+**Why the version changed:** fixes how the menu bar hover tooltip behaved without changing what the app can do, so the patch number goes up.
+
+- Removed the hover tooltip on the menu bar item. It repeated the menu bar text, and because the values change every second it kept popping up again at the current pointer position, so it seemed to follow the mouse. VoiceOver still reads the same values.
+
 ## 1.4.4 (build 11) — 2026-12-18
 
 **Why the version changed:** fixes misaligned columns in the Processes page and adds a GPU usage hint, with no change to what the app can do, so the patch number goes up.
