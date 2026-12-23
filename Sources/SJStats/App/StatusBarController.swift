@@ -62,7 +62,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
         guard let image = makeImage(content) else { return }
         button.image = image
-        button.toolTip = content.accessibilityText
+        // 不设 toolTip：内容与菜单栏文字相同，且每秒重设会让已显示的提示在当前鼠标位置重新弹出，看起来跟着鼠标走。
         button.setAccessibilityValue(content.accessibilityText)
     }
 
