@@ -16,6 +16,16 @@ Both values are set in `Resources/Info.plist`. After changing them, add an entry
 
 ---
 
+## 1.5.0 (build 13) — 2026-12-25
+
+**Why the version changed:** the menu bar can now show the IP location. This is a new feature, so the minor version goes up.
+
+- The menu bar can show the country and city of your current public exit, right next to the network speed; with a proxy on, it shows where the proxy exit is. It is off by default. Turn it on in **Settings › Menu Bar**; **Show public IP** must be on.
+- When enabled, the public IP and its location are looked up in the background every 5 minutes, and right away when a proxy is switched on or off. The external services are the same as before. When it is off, lookups still happen only while the panel is open.
+- Failed lookups are retried after 30 seconds, doubling each time up to 5 minutes. Previously the next attempt was always 5 minutes later.
+- After a proxy is switched on or off, lookups no longer reuse an old connection, which could show the previous exit.
+- Hong Kong and Macao are shown without the “SAR China” suffix.
+
 ## 1.4.5 (build 12) — 2026-12-23
 
 **Why the version changed:** fixes how the menu bar hover tooltip behaved without changing what the app can do, so the patch number goes up.
