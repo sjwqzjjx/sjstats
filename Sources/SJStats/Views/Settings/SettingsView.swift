@@ -72,11 +72,18 @@ struct SettingsView: View {
         Section {
             ForEach(MenuBarItem.allCases.filter { $0 != .battery || store.hasBattery }) { item in
                 Toggle(item.title, isOn: menuBarBinding(item))
+                    .disabled(item == .location && !settings.preferences.showPublicIP)
             }
         } header: {
             GlyphLabel(title: L("菜单栏"), glyph: .overview)
         } footer: {
-            Text(L("至少保留一项；全部关闭时会保留 CPU。")).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("至少保留一项；全部关闭时会保留 CPU。"))
+                Text(settings.preferences.showPublicIP
+                    ? L("IP 所在地显示当前公网出口的位置，连接代理时为代理出口的位置；开启后会在后台定期查询。")
+                    : L("IP 所在地需要先在“通用”中打开“显示公网 IP”。"))
+            }
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -115,7 +122,7 @@ struct SettingsView: View {
         } header: {
             GlyphLabel(title: L("通用"), glyph: .settings)
         } footer: {
-            Text(L("网络面板会向 api.ipify.org 查询本机的公网 IP，并向 api.ip.sb 查询它的大致位置；检测到代理（TUN、VPN 或系统代理）时，还会绕过代理经物理网卡查询真实出口，域名通过阿里公共 DNS（223.5.5.5）的 HTTPS 接口解析。面板打开时最多每 5 分钟一次，代理开关变化时立即刷新。关闭后不会发出任何外部请求。"))
+            Text(L("网络面板会向 api.ipify.org 查询本机的公网 IP，并向 api.ip.sb 查询它的大致位置；检测到代理（TUN、VPN 或系统代理）时，还会绕过代理经物理网卡查询真实出口，域名通过阿里公共 DNS（223.5.5.5）的 HTTPS 接口解析。面板打开或菜单栏显示 IP 所在地时每 5 分钟查询一次，代理开关变化时立即刷新，失败时会提前重试。关闭后不会发出任何外部请求。"))
                 .foregroundStyle(.secondary)
         }
     }

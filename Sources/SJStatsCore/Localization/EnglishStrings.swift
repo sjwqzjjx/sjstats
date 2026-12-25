@@ -191,8 +191,8 @@ enum EnglishStrings {
         "真实出口": "Real exit",
         "系统代理": "System proxy",
         "绕过代理直连查询": "Looked up directly, bypassing the proxy",
-        "网络面板会向 api.ipify.org 查询本机的公网 IP，并向 api.ip.sb 查询它的大致位置；检测到代理（TUN、VPN 或系统代理）时，还会绕过代理经物理网卡查询真实出口，域名通过阿里公共 DNS（223.5.5.5）的 HTTPS 接口解析。面板打开时最多每 5 分钟一次，代理开关变化时立即刷新。关闭后不会发出任何外部请求。":
-            "The Network tab asks api.ipify.org for this Mac’s public IP and api.ip.sb for its approximate location. When a proxy (TUN, VPN or system proxy) is detected, it also looks up the real exit address over the physical interface, bypassing the proxy; that hostname is resolved through AliDNS (223.5.5.5) DNS-over-HTTPS. At most every 5 minutes while the panel is open, and right away when the proxy is switched on or off. When off, no external requests are made.",
+        "网络面板会向 api.ipify.org 查询本机的公网 IP，并向 api.ip.sb 查询它的大致位置；检测到代理（TUN、VPN 或系统代理）时，还会绕过代理经物理网卡查询真实出口，域名通过阿里公共 DNS（223.5.5.5）的 HTTPS 接口解析。面板打开或菜单栏显示 IP 所在地时每 5 分钟查询一次，代理开关变化时立即刷新，失败时会提前重试。关闭后不会发出任何外部请求。":
+            "The Network tab asks api.ipify.org for this Mac’s public IP and api.ip.sb for its approximate location. When a proxy (TUN, VPN or system proxy) is detected, it also looks up the real exit address over the physical interface, bypassing the proxy; that hostname is resolved through AliDNS (223.5.5.5) DNS-over-HTTPS. Runs every 5 minutes while the panel is open or the menu bar shows the IP location, right away when the proxy is switched on or off, and sooner after a failed attempt. When off, no external requests are made.",
 
         // 菜单栏选项
         "CPU 使用率": "CPU usage",
@@ -202,6 +202,11 @@ enum EnglishStrings {
         "SSD 使用率": "SSD usage",
         "风扇转速": "Fan speed",
         "上下行网速": "Network speed",
+        "IP 所在地": "IP location",
+        "IP 所在地 %@": "IP location %@",
+        "IP 所在地显示当前公网出口的位置，连接代理时为代理出口的位置；开启后会在后台定期查询。":
+            "IP location shows where your current public exit is; with a proxy on, that is the proxy exit. When enabled, it is looked up periodically in the background.",
+        "IP 所在地需要先在“通用”中打开“显示公网 IP”。": "IP location needs “Show public IP” to be turned on under General.",
 
         // 设置
         "菜单栏": "Menu Bar",

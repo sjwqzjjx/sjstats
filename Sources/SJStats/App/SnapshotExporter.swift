@@ -18,7 +18,8 @@ enum SnapshotExporter {
                 BatteryReading(level: $0.level, isCharging: $0.isCharging, isOnAC: $0.isOnAC, minutesRemaining: nil)
             }
             let content = StatusBarContent(
-                snapshot: store.snapshot, items: MenuBarItem.allCases, battery: demoBattery.map { .some($0) }
+                snapshot: store.snapshot, items: MenuBarItem.allCases, battery: demoBattery.map { .some($0) },
+                location: store.publicAddress?.visible
             )
             if let image = StatusBarRenderer.image(for: content, scale: 2) {
                 try write(Image(nsImage: image).foregroundStyle(.black).padding(6).background(Color.white),

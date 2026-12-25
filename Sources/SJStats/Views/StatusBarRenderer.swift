@@ -1,7 +1,7 @@
 import AppKit
 import SJStatsCore
 
-/// 把菜单栏内容直接画成模板位图：CPU｜GPU｜MEM｜SSD｜↑↓网速。
+/// 把菜单栏内容直接画成模板位图：CPU｜GPU｜MEM｜SSD｜↑↓网速｜IP 所在地。
 ///
 /// 网速几乎每秒都在变，菜单栏每秒都要重画。用离屏 SwiftUI 视图（NSHostingView + cacheDisplay）
 /// 每次都要走一遍布局与图层渲染，占了常驻 CPU 的大头；这里改用 AppKit 文字绘制，布局固定、开销小。
@@ -13,6 +13,9 @@ enum StatusBarRenderer {
     static let networkWidth: CGFloat = 58
     static let networkLeading: CGFloat = 4
     static let dividerPadding: CGFloat = 2
+    static let locationPadding: CGFloat = 2
+    /// 所在地按文字宽度排版，过长时截断，避免挤占菜单栏。
+    static let locationMaxWidth: CGFloat = 80
 
     private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
     private static let labelFont = NSFont.systemFont(ofSize: 7, weight: .medium)
@@ -23,11 +26,17 @@ enum StatusBarRenderer {
         metric.isWide ? 58 : (metric.id == "FAN" || metric.id == "BAT" ? 36 : 32)
     }
 
+    static func width(ofLocation lines: [String]) -> CGFloat {
+        let text = lines.map { ceil(attributed($0, font: networkFont, alpha: 1).size().width) }.max() ?? 0
+        return min(text, locationMaxWidth) + locationPadding * 2
+    }
+
     static func size(of content: StatusBarContent) -> NSSize {
         var width = horizontalPadding * 2 + content.metrics.map(width(of:)).reduce(0, +)
-        let segments = content.metrics.count + (content.network == nil ? 0 : 1)
+        let segments = content.metrics.count + (content.network == nil ? 0 : 1) + (content.location == nil ? 0 : 1)
         width += CGFloat(max(0, segments - 1)) * (1 + dividerPadding * 2)
         if content.network != nil { width += networkLeading + networkWidth }
+        if let location = content.location { width += Self.width(ofLocation: location) }
         return NSSize(width: width, height: height)
     }
 
@@ -72,6 +81,11 @@ enum StatusBarRenderer {
         if let network = content.network {
             if !content.metrics.isEmpty { x = drawDivider(at: x) }
             drawNetwork(upload: network.upload, download: network.download, x: x + networkLeading)
+            x += networkLeading + networkWidth
+        }
+        if let location = content.location {
+            if !content.metrics.isEmpty || content.network != nil { x = drawDivider(at: x) }
+            drawLocation(location, x: x)
         }
     }
 
@@ -92,6 +106,20 @@ enum StatusBarRenderer {
         attributed("↑ " + upload, font: networkFont, alpha: 1).draw(with: rect(top), options: .usesLineFragmentOrigin)
         attributed("↓ " + download, font: networkFont, alpha: 1)
             .draw(with: rect(top + line - 1), options: .usesLineFragmentOrigin)
+    }
+
+    /// 与网速同样的字号与行距；只有一行时垂直居中。
+    private static func drawLocation(_ lines: [String], x: CGFloat) {
+        let line = lineHeight(networkFont)
+        let count = CGFloat(lines.count)
+        let top = (height - (line * count - (count - 1))) / 2
+        let textWidth = width(ofLocation: lines) - locationPadding * 2
+        for (index, text) in lines.enumerated() {
+            drawCentered(
+                text, font: networkFont, alpha: 1,
+                x: x + locationPadding, width: textWidth, y: top + CGFloat(index) * (line - 1)
+            )
+        }
     }
 
     private static func drawDivider(at x: CGFloat) -> CGFloat {

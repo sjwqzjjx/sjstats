@@ -28,9 +28,14 @@ public struct IPLocation: Sendable, Equatable {
 
     /// 简短位置“国家 · 城市”（无城市时用地区），用于空间有限的地方。
     public func shortSummary(language: ResolvedLanguage = Localizer.language) -> String? {
+        let parts = shortParts(language: language)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// 国家与城市（无城市时用地区），同名只保留一个，最多两项；菜单栏按行显示。
+    public func shortParts(language: ResolvedLanguage = Localizer.language) -> [String] {
         let place = (city?.isEmpty == false ? city : nil) ?? region
-        return IPLocation(ip: ip, countryCode: countryCode, country: country, city: place)
-            .summary(language: language)
+        return Self.distinct([countryName(language: language), place])
     }
 
     /// 完整位置与运营商，用于悬停提示。
@@ -40,19 +45,33 @@ public struct IPLocation: Sendable, Equatable {
 
     /// “国家 · 地区 · 城市”，国家名按界面语言本地化，重复项只保留一个；无位置时为 nil。
     public func summary(language: ResolvedLanguage = Localizer.language) -> String? {
-        let countryName = countryCode.flatMap { code -> String? in
-            // 系统把 CN 显示为“中国大陆 / China mainland”，这里按通常叫法显示。
-            if code.uppercased() == "CN" { return language == .english ? "China" : "中国" }
-            return Locale(identifier: language == .english ? "en_US" : "zh_CN").localizedString(forRegionCode: code)
-        } ?? country
+        let parts = Self.distinct([countryName(language: language), region, city])
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// 系统把 CN 显示为“中国大陆 / China mainland”，港澳带“特别行政区”，这里按通常叫法显示。
+    private func countryName(language: ResolvedLanguage) -> String? {
+        guard let countryCode else { return country }
+        let english = language == .english
+        switch countryCode.uppercased() {
+        case "CN": return english ? "China" : "中国"
+        case "HK": return english ? "Hong Kong" : "中国香港"
+        case "MO": return english ? "Macao" : "中国澳门"
+        default:
+            return Locale(identifier: english ? "en_US" : "zh_CN").localizedString(forRegionCode: countryCode) ?? country
+        }
+    }
+
+    /// 去掉空白项与重复项（不区分大小写），保持顺序。
+    private static func distinct(_ candidates: [String?]) -> [String] {
         var parts: [String] = []
-        for part in [countryName, region, city] {
+        for part in candidates {
             guard let part = part?.trimmingCharacters(in: .whitespaces), !part.isEmpty,
                   !parts.contains(where: { $0.caseInsensitiveCompare(part) == .orderedSame })
             else { continue }
             parts.append(part)
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts
     }
 }
 
@@ -190,6 +209,23 @@ public enum HTTPResponseParser {
             index = data.index(end, offsetBy: 2, limitedBy: data.endIndex) ?? data.endIndex
         }
         return result
+    }
+}
+
+/// 公网出口的刷新节奏：成功后按固定间隔，失败后短间隔重试并逐次加倍，避免反复访问外部服务。
+public enum PublicIPRefreshPolicy {
+    /// 成功后的最短查询间隔，也是失败重试的最长间隔。
+    public static let interval: TimeInterval = 300
+    static let firstRetry: TimeInterval = 30
+
+    public static func isDue(lastAttempt: Date?, failures: Int, proxyChanged: Bool, now: Date) -> Bool {
+        guard let lastAttempt, !proxyChanged else { return true }
+        return now.timeIntervalSince(lastAttempt) >= delay(failures: failures)
+    }
+
+    static func delay(failures: Int) -> TimeInterval {
+        guard failures > 0 else { return interval }
+        return min(interval, firstRetry * pow(2, Double(failures - 1)))
     }
 }
 

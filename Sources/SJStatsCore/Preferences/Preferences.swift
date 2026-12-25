@@ -11,6 +11,8 @@ public enum MenuBarItem: String, Sendable, Equatable, CaseIterable, Codable, Ide
     case disk
     case fan
     case network
+    /// 当前公网出口的所在地（经代理时为代理出口），紧跟在网速之后。
+    case location
     case battery
 
     public var id: String { rawValue }
@@ -25,6 +27,7 @@ public enum MenuBarItem: String, Sendable, Equatable, CaseIterable, Codable, Ide
         case .disk: L("SSD 使用率")
         case .fan: L("风扇转速")
         case .network: L("上下行网速")
+        case .location: L("IP 所在地")
         case .battery: L("电池电量")
         }
     }
@@ -99,6 +102,16 @@ public struct Preferences: Sendable, Equatable, Codable {
         let chosen = MenuBarItem.allCases.filter(items.contains)
         return chosen.isEmpty ? [.cpu] : chosen
     }
+
+    /// 菜单栏是否显示 IP 所在地：它依赖公网 IP 查询，查询关闭时不显示。
+    public var showsLocationInMenuBar: Bool {
+        showPublicIP && menuBarItems.contains(.location)
+    }
+
+    /// 菜单栏实际显示的项目；保留用户的选择，只在显示时去掉不可用的项。
+    public var visibleMenuBarItems: [MenuBarItem] {
+        showPublicIP ? menuBarItems : Self.normalized(menuBarItems.filter { $0 != .location })
+    }
 }
 
 /// 界面主题。
@@ -121,7 +134,7 @@ public extension SensorDemand {
             case .gpuTemperature: demand.insert(.gpuTemperature)
             case .fan: demand.insert(.fans)
             case .battery: demand.insert(.battery)
-            case .cpu, .memory, .disk, .network: break
+            case .cpu, .memory, .disk, .network, .location: break
             }
         }
         return demand

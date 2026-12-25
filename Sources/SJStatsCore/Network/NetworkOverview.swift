@@ -122,7 +122,10 @@ public enum PublicIPParser {
     public static func fetch(timeout: TimeInterval = 5) async -> String? {
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.setValue("SJStats", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        // 每次用新会话：复用的连接可能建立于代理开关之前，查到的会是旧出口。
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return parse(data)

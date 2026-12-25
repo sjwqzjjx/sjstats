@@ -128,7 +128,8 @@ Declining does not affect anything else.
 
 **Menu bar**
 
-- CPU and GPU (usage and temperature in one cell each), memory, SSD, fan speed, battery level (Macs with a battery only), and upload/download speed.
+- CPU and GPU (usage and temperature in one cell each), memory, SSD, fan speed, battery level (Macs with a battery only), upload/download speed, and IP location.
+- IP location sits right next to the network speed and shows the country and city of your current public exit; with a proxy on, that is the proxy exit. It is off by default; turn it on in **Settings › Menu Bar**.
 - Each item can be turned on or off in Settings.
 - Rendered as template images, so it adapts to light and dark menu bars and highlights when clicked.
 
@@ -227,7 +228,7 @@ All system data is read locally. SJStats needs no root access, installs no privi
 
 The app makes only two kinds of network requests, and both can be turned off in Settings:
 
-- **Public IP lookup**: while the Network panel is open, runs at most once every 5 minutes (and right away when a proxy is switched on or off), only to show the exit IP and its approximate location. Turn it off in **Settings › General › Show public IP**; none of these requests are sent then:
+- **Public IP lookup**: while the panel is open, or when IP location is enabled in the menu bar (off by default), runs every 5 minutes (right away when a proxy is switched on or off; failed attempts are retried after 30 seconds, doubling each time), only to show the exit IP and its approximate location. Turn it off in **Settings › General › Show public IP**; none of these requests are sent then:
   - A GET request with no parameters to `https://api.ipify.org` to get the public IP.
   - `https://api.ip.sb/geoip/<that IP>` for its country, region, city and ISP.
   - When a proxy is detected (a tunnel interface such as utun with an address, or an HTTP / HTTPS / SOCKS / auto proxy in System Settings), a request to `https://api.ip.sb/geoip` bound to the physical interface and bypassing the system proxy, to find the real exit. In TUN mode the proxy takes over system DNS, so that hostname is first resolved over the physical interface through AliDNS DNS-over-HTTPS (`https://223.5.5.5/resolve`, falling back to `https://1.1.1.1/dns-query`).

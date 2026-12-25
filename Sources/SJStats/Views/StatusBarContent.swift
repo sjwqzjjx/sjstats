@@ -13,9 +13,11 @@ struct StatusBarContent: Equatable {
     let metrics: [Metric]
     /// nil 表示不显示网速段。
     let network: (upload: String, download: String)?
+    /// 公网出口所在地，一到两行（国家、城市）；还没查到时为 `--`，nil 表示不显示。
+    let location: [String]?
 
     /// `battery` 默认取快照里的电池读数；导出模式可传入演示读数。没有电池时不显示电池段。
-    init(snapshot: SystemSnapshot, items: [MenuBarItem], battery: BatteryReading?? = nil) {
+    init(snapshot: SystemSnapshot, items: [MenuBarItem], battery: BatteryReading?? = nil, location: IPLocation? = nil) {
         let sensors = snapshot.sensors
         let chips = [
             Self.chip(
@@ -55,12 +57,15 @@ struct StatusBarContent: Equatable {
             ? (Format.compactRate(snapshot.network?.uploadPerSecond ?? 0),
                Format.compactRate(snapshot.network?.downloadPerSecond ?? 0))
             : nil
+        let place = location?.shortParts() ?? []
+        self.location = items.contains(.location) ? (place.isEmpty ? ["--"] : place) : nil
     }
 
     static func == (lhs: StatusBarContent, rhs: StatusBarContent) -> Bool {
         lhs.metrics == rhs.metrics
             && lhs.network?.upload == rhs.network?.upload
             && lhs.network?.download == rhs.network?.download
+            && lhs.location == rhs.location
     }
 
     static let placeholder = StatusBarContent(snapshot: .empty, items: Preferences.default.menuBarItems)
@@ -68,6 +73,7 @@ struct StatusBarContent: Equatable {
     var accessibilityText: String {
         var parts = metrics.map { "\($0.label) \($0.value)" }
         if let network { parts.append(L("上传 %@，下载 %@", network.upload, network.download)) }
+        if let location { parts.append(L("IP 所在地 %@", location.joined(separator: " "))) }
         return parts.joined(separator: "，")
     }
 

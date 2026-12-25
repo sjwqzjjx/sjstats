@@ -56,14 +56,16 @@ final class MonitorStore {
     @ObservationIgnored private let lanMonitor = LANMonitor()
     @ObservationIgnored private var lanTask: Task<Void, Never>?
     @ObservationIgnored private var overviewTask: Task<Void, Never>?
-    @ObservationIgnored private var publicIPFetchedAt: Date?
+    @ObservationIgnored private var publicIPTask: Task<Void, Never>?
+    @ObservationIgnored private var publicIPAttemptedAt: Date?
+    @ObservationIgnored private var publicIPFailures = 0
     @ObservationIgnored private var lastProxyKind: ProxyKind?
     @ObservationIgnored private var lastSensorDemand: SensorDemand = []
 
     /// 网卡概况在面板打开期间的刷新间隔。
     static let overviewInterval: Duration = .seconds(5)
-    /// 公网 IP 最短查询间隔，避免频繁访问外部服务。
-    static let publicIPInterval: TimeInterval = 300
+    /// 检查代理开关与查询是否到期的间隔；实际查询间隔见 PublicIPRefreshPolicy。
+    static let publicIPCheckInterval: Duration = .seconds(5)
 
     /// 局域网信息变化慢，网络监控窗口打开期间按此间隔刷新。
     static let lanInterval: Duration = .seconds(10)
@@ -97,6 +99,7 @@ final class MonitorStore {
         guard samplingTask == nil else { return }
         loadMachineName()
         restartNetworkLoop()
+        updatePublicIPMonitoring()
         samplingTask = Task { [weak self, monitor] in
             while !Task.isCancelled {
                 guard let demand = self?.sensorDemand else { break }
@@ -113,6 +116,8 @@ final class MonitorStore {
         samplingTask = nil
         networkTask?.cancel()
         networkTask = nil
+        publicIPTask?.cancel()
+        publicIPTask = nil
         processReasons.removeAll()
         processTask?.cancel()
         processTask = nil
@@ -173,42 +178,75 @@ final class MonitorStore {
         }
     }
 
-    /// 面板打开期间刷新网卡概况，并按需查询公网 IP。
+    /// 面板打开期间刷新网卡概况与公网 IP。
     func setOverviewMonitoring(_ active: Bool) {
         overviewTask?.cancel()
         overviewTask = nil
-        defer { refreshSensorsIfNeeded() }
+        defer {
+            refreshSensorsIfNeeded()
+            updatePublicIPMonitoring()
+        }
         guard active else { return }
         overviewTask = Task { [weak self] in
             while !Task.isCancelled {
-                let (overview, proxy) = await Task.detached(priority: .utility) {
-                    (NetworkOverviewReader.read(), ProxyDetector.current())
-                }.value
+                let overview = await Task.detached(priority: .utility) { NetworkOverviewReader.read() }.value
                 guard !Task.isCancelled, let self else { break }
                 self.networkOverview = overview
-                await self.refreshPublicIPIfNeeded(proxy: proxy)
                 try? await Task.sleep(for: Self.overviewInterval)
             }
         }
     }
 
-    /// 代理开关变化时立即重新查询，否则至少间隔 `publicIPInterval`。
-    private func refreshPublicIPIfNeeded(proxy: ProxyKind?) async {
-        guard settings.preferences.showPublicIP else {
-            publicAddress = nil
-            publicIPFetchedAt = nil
+    /// 面板打开或菜单栏显示所在地时持续刷新公网出口，否则停止；设置变化后调用。
+    func updatePublicIPMonitoring() {
+        let preferences = settings.preferences
+        guard preferences.showPublicIP, overviewTask != nil || preferences.showsLocationInMenuBar else {
+            publicIPTask?.cancel()
+            publicIPTask = nil
+            if !preferences.showPublicIP {
+                publicAddress = nil
+                publicIPAttemptedAt = nil
+                publicIPFailures = 0
+            }
             return
         }
+        guard publicIPTask == nil else { return }
+        publicIPTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let proxy = await Task.detached(priority: .utility) { ProxyDetector.current() }.value
+                guard !Task.isCancelled, let self else { break }
+                await self.refreshPublicIPIfNeeded(proxy: proxy)
+                try? await Task.sleep(for: Self.publicIPCheckInterval)
+            }
+        }
+    }
+
+    /// 代理开关变化时立即重新查询，其余时间按 PublicIPRefreshPolicy 的节奏。
+    private func refreshPublicIPIfNeeded(proxy: ProxyKind?) async {
         let proxyChanged = proxy != lastProxyKind
-        if !proxyChanged, let publicIPFetchedAt,
-           Date().timeIntervalSince(publicIPFetchedAt) < Self.publicIPInterval { return }
-        publicIPFetchedAt = Date()
+        guard PublicIPRefreshPolicy.isDue(
+            lastAttempt: publicIPAttemptedAt, failures: publicIPFailures, proxyChanged: proxyChanged, now: Date()
+        ) else { return }
+        publicIPAttemptedAt = Date()
         lastProxyKind = proxy
-        guard let report = await PublicAddressFetcher.fetch(proxy: proxy) else { return }
+        let report = await PublicAddressFetcher.fetch(proxy: proxy)
+        guard !Task.isCancelled else {
+            // 查询被中途取消（面板关闭），不算失败，下次立即重查。
+            publicIPAttemptedAt = nil
+            return
+        }
+        defer { onSnapshotUpdate?() }
+        guard let report else {
+            publicIPFailures = proxyChanged ? 1 : publicIPFailures + 1
+            // 代理开关变化后旧出口已不可信，宁可显示为空。
+            if proxyChanged { publicAddress = nil }
+            return
+        }
         // 单项失败时沿用上一次的结果（例如位置或真实出口暂时查不到）。
         let previous = publicAddress
         let visible = report.visible.summary() == nil && previous?.visible.ip == report.visible.ip
             ? previous!.visible : report.visible
+        publicIPFailures = visible.summary() == nil ? (proxyChanged ? 1 : publicIPFailures + 1) : 0
         let direct = proxy == nil ? nil : (report.direct ?? previous?.direct)
         publicAddress = PublicAddressReport(visible: visible, direct: direct, proxy: proxy)
     }

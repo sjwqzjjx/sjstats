@@ -41,11 +41,12 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     private func observePreferences() {
         withObservationTracking {
-            _ = store.settings.preferences.menuBarItems
-            _ = store.settings.preferences.language
+            // 显示项、语言、公网 IP 开关都会影响菜单栏内容。
+            _ = store.settings.preferences
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.store.refreshSensorsIfNeeded()
+                self?.store.updatePublicIPMonitoring()
                 self?.render()
                 self?.observePreferences()
             }
@@ -54,7 +55,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     /// 只有显示的文字变化时才重新渲染。
     private func render() {
-        let content = StatusBarContent(snapshot: store.snapshot, items: store.settings.preferences.menuBarItems)
+        let content = StatusBarContent(
+            snapshot: store.snapshot, items: store.settings.preferences.visibleMenuBarItems,
+            location: store.publicAddress?.visible
+        )
         let language = store.settings.resolvedLanguage
         guard content != renderedContent || language != renderedLanguage, let button = statusItem.button else { return }
         renderedLanguage = language
